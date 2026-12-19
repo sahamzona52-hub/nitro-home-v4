@@ -1,295 +1,560 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-  <meta name="theme-color" content="#0b0b14" />
-  <title>Nitro Home Access v4</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
-  <style>
-    * { font-family: 'Inter', sans-serif; }
-    body {
-      background:
-        radial-gradient(1200px 600px at 50% -10%, rgba(255,45,45,.18), transparent 60%),
-        radial-gradient(800px 500px at 90% 110%, rgba(56,189,248,.12), transparent 60%),
-        #0b0b14;
-      min-height: 100vh;
-      -webkit-tap-highlight-color: transparent;
-      overflow-x: hidden;
-    }
-    .mono { font-family: 'JetBrains Mono', monospace; }
-    .glass {
-      background: rgba(255,255,255,0.045);
-      backdrop-filter: blur(18px);
-      border: 1px solid rgba(255,255,255,0.09);
-    }
-    .led { width:16px; height:16px; border-radius:9999px; display:inline-block; transition:all .3s; }
-    .led-red   { background:#ff2d2d; box-shadow:0 0 14px #ff2d2d, 0 0 40px rgba(255,45,45,.5); animation:pulse 1.4s infinite; }
-    .led-green { background:#22ff88; box-shadow:0 0 14px #22ff88, 0 0 40px rgba(34,255,136,.5); }
-    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.35} }
-    .scan-ring { position:relative; width:150px; height:150px; margin:0 auto; display:flex; align-items:center; justify-content:center; }
-    .scan-ring::before, .scan-ring::after {
-      content:""; position:absolute; inset:0; border-radius:50%;
-      border:2px solid rgba(255,45,45,.45);
-      animation:ring 2.2s cubic-bezier(.2,.6,.3,1) infinite;
-    }
-    .scan-ring::after { animation-delay:1.1s; }
-    @keyframes ring { 0%{transform:scale(.75);opacity:.9} 100%{transform:scale(1.45);opacity:0} }
-    .scan-ring.active::before, .scan-ring.active::after { border-color: rgba(34,255,136,.55); }
-    .grad-text {
-      background: linear-gradient(90deg,#ff4d4d,#ff8a5b,#38bdf8);
-      -webkit-background-clip:text; background-clip:text; color:transparent;
-    }
-    .btn-glow { box-shadow: 0 10px 30px -8px rgba(255,45,45,.7); }
-    .fade-in { animation: fadeIn .5s ease both; }
-    @keyframes fadeIn { from{opacity:0; transform:translateY(8px)} to{opacity:1; transform:none} }
-  </style>
-</head>
-<body class="text-white flex flex-col items-center justify-center p-4 py-8">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#08080d">
+<title>NITRO — Home Access v4.0</title>
+<style>
+:root{
+  --bg:#07080d;--surface:#11121b;--surface2:#0c0d14;--red:#ff2638;
+  --red-dark:#a9001c;--blue:#087cff;--cyan:#16c9ed;--green:#14df78;
+  --muted:#a6adbd;--stroke:rgba(255,255,255,.12);
+}
+*{box-sizing:border-box}
+html{min-height:100%;background:var(--bg)}
+body{
+  margin:0;min-height:100vh;color:#f8f9fc;
+  font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  background:
+    radial-gradient(ellipse at 93% 12%,rgba(255,15,38,.22),transparent 27rem),
+    radial-gradient(ellipse at 0% 42%,rgba(0,75,190,.08),transparent 25rem),
+    linear-gradient(145deg,#0a0a10 0%,#08090f 55%,#05060b 100%);
+  overflow-x:hidden;
+}
+body:before{
+  content:"";position:fixed;inset:0;pointer-events:none;opacity:.38;
+  background:
+    linear-gradient(135deg,transparent 0 14%,rgba(255,20,40,.10) 14.1%,transparent 14.5% 34%,rgba(255,20,40,.08) 34.1%,transparent 34.5%),
+    repeating-linear-gradient(135deg,transparent 0 78px,rgba(255,30,50,.045) 79px 80px,transparent 81px 150px);
+  mask-image:linear-gradient(to bottom,#000,transparent 78%);
+}
+.app{position:relative;z-index:1;width:min(100%,820px);margin:auto;padding:28px 30px 26px}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:4px 8px 40px}
+.brand{display:flex;align-items:center;gap:17px;min-width:0}
+.logo{
+  width:82px;height:82px;flex:0 0 82px;border-radius:25px;display:flex;align-items:center;justify-content:center;
+  position:relative;background:linear-gradient(145deg,#ff594d 0%,#ff1c2d 48%,#b90021 100%);
+  box-shadow:0 0 30px rgba(255,25,48,.28),inset 0 2px 2px rgba(255,255,255,.3);
+  font-size:52px;font-weight:850;letter-spacing:-5px;
+}
+.logo:after{content:")))";font-size:24px;letter-spacing:-7px;position:absolute;right:9px;top:23px;color:#ffc4c7;transform:rotate(-12deg)}
+.brand-name{font-size:36px;line-height:1;font-weight:850;letter-spacing:.015em;margin:0}
+.brand-sub{font-size:19px;letter-spacing:.17em;color:#9da4b4;margin:7px 0 0}
+.head-right{display:flex;align-items:center;gap:12px}
+.version{padding:11px 17px;border:1px solid var(--stroke);border-radius:30px;color:#c5cad4;background:rgba(255,255,255,.035);font-size:17px}
+.icon-btn{width:56px;height:56px;border:1px solid var(--stroke);border-radius:17px;color:#fff;background:#11131c;font-size:27px;cursor:pointer}
+.hero{
+  position:relative;overflow:hidden;min-height:160px;padding:28px 32px;border:1px solid rgba(255,48,68,.55);border-radius:29px;
+  display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:27px;
+  background:linear-gradient(115deg,rgba(255,25,48,.13),rgba(12,12,20,.97) 58%);
+  box-shadow:0 0 30px rgba(255,20,40,.10),inset 0 1px rgba(255,255,255,.06);
+  animation:heroGlow 4s ease-in-out infinite alternate;
+}
+.hero:after{
+  content:"";position:absolute;pointer-events:none;inset:0;border-radius:inherit;
+  background:linear-gradient(110deg,transparent 15%,rgba(255,255,255,.07) 48%,transparent 75%);
+  transform:translateX(-120%);animation:shinePass 6s ease-in-out infinite;
+}
+.hero h2{font-size:clamp(32px,6vw,51px);letter-spacing:-.035em;line-height:1.12;margin:0 0 13px;font-weight:820;white-space:nowrap}
+.hero h2 span{background:linear-gradient(90deg,#ff2638,#ff8b59,#20c7ec);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{font-size:clamp(15px,2.6vw,22px);color:#b4bac8;margin:0}
+.nfc-symbol{
+  position:relative;flex:0 0 82px;width:82px;height:82px;border-radius:50%;display:grid;place-items:center;
+  color:#fff;font-size:39px;letter-spacing:-11px;padding-right:10px;
+  border:1px solid rgba(255,36,58,.55);background:radial-gradient(circle,rgba(255,30,50,.22),rgba(255,20,40,.04));
+  box-shadow:0 0 26px rgba(255,20,40,.25),inset 0 0 20px rgba(255,20,40,.1);
+  animation:nfcPulse 2.3s ease-in-out infinite;
+}
+.nfc-symbol:after{content:"";position:absolute;inset:-7px;border:1px solid rgba(255,40,60,.24);border-radius:50%;animation:ringExpand 2.3s ease-out infinite}
+.scanner{
+  min-height:650px;padding:48px 26px 34px;border-radius:30px;position:relative;overflow:hidden;text-align:center;
+  border:1px solid rgba(255,255,255,.18);
+  background:
+    radial-gradient(ellipse at 50% 38%,rgba(0,88,200,.12),transparent 34%),
+    linear-gradient(145deg,#171a26 0%,#0b0c13 58%,#10111a 100%);
+  box-shadow:0 15px 40px rgba(0,0,0,.3),inset 0 1px rgba(255,255,255,.07);
+}
+.scanner:before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(135deg,rgba(255,255,255,.06),transparent 23% 75%,rgba(255,25,45,.06))}
+.scan-stage{width:min(400px,70vw);aspect-ratio:1;margin:0 auto 36px;display:grid;place-items:center;position:relative;border-radius:50%;
+  background:radial-gradient(circle,rgba(0,110,255,.13),rgba(255,25,45,.035) 54%,transparent 70%)}
+.scan-stage:before,.scan-stage:after{content:"";position:absolute;border-radius:50%;pointer-events:none}
+.scan-stage:before{inset:22px;border:3px solid rgba(255,40,58,.23);box-shadow:0 0 0 14px rgba(255,35,55,.025),0 0 0 28px rgba(255,35,55,.02);animation:ringBreathe 3s ease-in-out infinite}
+.scan-stage:after{inset:0;border:6px solid transparent;border-top-color:#ff3449;border-right-color:#ff3449;filter:drop-shadow(0 0 7px #ff2539);transform:rotate(15deg);animation:slowOrbit 9s linear infinite}
+.scan-stage.scanning:after{animation:orbit 1.45s linear infinite}
+.scan-stage.active:before{border-color:rgba(20,223,120,.42)}
+.scan-stage.active:after{border-top-color:#14df78;border-right-color:#14df78;filter:drop-shadow(0 0 7px #14df78)}
+@keyframes orbit{to{transform:rotate(375deg)}}
+.radar{position:absolute;inset:-24px;border-radius:50%;border:1px dashed rgba(255,35,55,.2);animation:radarPulse 3.5s ease-in-out infinite}
+.device{
+  width:120px;height:195px;border-radius:19px;border:3px solid #c6e5ff;position:relative;z-index:1;
+  background:linear-gradient(145deg,#66d7ff 0%,#1584ee 48%,#073bb9 100%);
+  box-shadow:0 12px 35px rgba(0,115,255,.32),inset 0 1px 5px rgba(255,255,255,.55);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:13px;transform:rotate(5deg);
+  animation:deviceFloat 3.4s ease-in-out infinite;
+}
+.device:before{content:"";position:absolute;top:7px;width:6px;height:6px;border-radius:50%;background:#0d5d9f}
+.device-nfc{width:66px;height:66px;border-radius:50%;display:grid;place-items:center;background:rgba(0,75,190,.3);font-size:35px;letter-spacing:-9px;padding-right:8px;animation:deviceSignal 1.7s ease-in-out infinite}
+.device-lines{width:48px;height:7px;border-radius:6px;background:rgba(255,255,255,.52);box-shadow:0 13px 0 rgba(255,255,255,.3)}
+.scanner h3{position:relative;margin:0 0 15px;font-size:clamp(24px,4.5vw,36px);font-weight:800;letter-spacing:-.025em}
+.scanner h3 .red{color:#ff3548}
+.scan-hint{position:relative;margin:0 auto;max-width:500px;color:#aab1c1;font-size:clamp(16px,2.8vw,22px);line-height:1.55}
+.actions{display:grid;gap:20px;margin:28px 10px 24px}
+.action{
+  width:100%;min-height:110px;border:1px solid rgba(255,255,255,.13);border-radius:25px;color:white;
+  font:750 clamp(18px,3.2vw,27px)/1.2 inherit;cursor:pointer;position:relative;overflow:hidden;
+  transition:filter .18s ease,transform .18s ease;box-shadow:0 10px 26px rgba(0,0,0,.25)
+}
+.action:hover{filter:brightness(1.1);transform:translateY(-2px)}
+.action:active{transform:translateY(1px)}
+.action:disabled{opacity:.7;cursor:wait;transform:none}
+.scan-btn{background:linear-gradient(100deg,#ed1729,#b90020 55%,#ec142b);box-shadow:0 8px 25px rgba(255,20,40,.2),inset 0 1px rgba(255,255,255,.25);animation:buttonBreath 3.5s ease-in-out infinite}
+.open-btn{background:linear-gradient(100deg,#0799f4,#0064ed 55%,#0643cb);box-shadow:0 8px 25px rgba(0,110,255,.23),inset 0 1px rgba(255,255,255,.3)}
+.btn-icon{font-size:29px;margin-right:16px;vertical-align:-2px}
+.action:before{
+  content:"";position:absolute;top:-50%;left:-65%;width:38%;height:200%;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.19),transparent);
+  transform:skewX(-22deg);animation:buttonShine 5.5s ease-in-out infinite;
+}
+.status{
+  display:flex;align-items:center;gap:24px;min-height:132px;padding:22px 34px;border-radius:27px;
+  border:1px solid rgba(255,255,255,.12);background:linear-gradient(110deg,#111720,#0d1018);
+  box-shadow:inset 0 1px rgba(255,255,255,.04)
+}
+.status-check{width:64px;height:64px;flex:0 0 64px;border:4px solid var(--green);border-radius:50%;display:grid;place-items:center;color:var(--green);font-size:39px;animation:checkGlow 2.8s ease-in-out infinite}
+.status-copy{border-left:2px solid #6b7280;padding-left:25px;flex:1}
+.status-copy strong{display:block;color:var(--green);font-size:26px;margin-bottom:5px}
+.status-copy span{color:#b0b8c8;font-size:19px}
+.signal{display:flex;align-items:end;gap:5px;height:43px}
+.signal i{display:block;width:8px;border-radius:5px;background:var(--green);box-shadow:0 0 10px rgba(20,223,120,.25);animation:signalBounce 1s ease-in-out infinite alternate}
+.signal i:nth-child(1){height:13px}.signal i:nth-child(2){height:23px;animation-delay:.15s}.signal i:nth-child(3){height:32px;animation-delay:.3s}.signal i:nth-child(4){height:42px;animation-delay:.45s}
+.message{display:none;margin:16px 0 0;padding:15px 18px;border-radius:15px;font-size:15px;line-height:1.5}
+.message.show{display:block}
+.message.info{background:rgba(0,120,255,.12);border:1px solid rgba(0,140,255,.35);color:#b8dcff}
+.message.error{background:rgba(255,30,50,.12);border:1px solid rgba(255,40,60,.45);color:#ffc0c6}
+.message.success{background:rgba(20,220,115,.1);border:1px solid rgba(20,220,115,.35);color:#a5f5c9}
+.features{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:28px;padding:27px 12px 18px;border-top:1px solid rgba(255,255,255,.1)}
+.feature{display:flex;align-items:center;justify-content:center;gap:13px;color:#b6bdcc;font-size:17px;line-height:1.35}
+.feature+.feature{border-left:1px solid rgba(255,255,255,.15)}
+.feature b{font-size:35px;display:inline-block;animation:featureFloat 3s ease-in-out infinite}
+.feature:nth-child(2) b{animation-delay:.35s}
+.feature:nth-child(3) b{animation-delay:.7s}
+.bottom-glow{height:4px;margin:10px -30px -26px;background:linear-gradient(90deg,transparent,#ff1b35 10%,#ff1b35 90%,transparent);box-shadow:0 0 18px #ff1b35}
 
-  <header class="w-full max-w-md flex items-center justify-between mb-6 fade-in">
-    <div class="flex items-center gap-2">
-      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-red-500 to-orange-400 flex items-center justify-center font-extrabold text-white shadow-lg shadow-red-900/40">N</div>
-      <div>
-        <p class="font-bold leading-none">NITRO</p>
-        <p class="text-[10px] text-gray-400 tracking-widest">HOME ACCESS</p>
-      </div>
+/* === KARTU & STATISTIK (FITUR KODE 1) === */
+.panel{
+  margin-top:26px;padding:22px 24px;border-radius:24px;
+  border:1px solid rgba(255,255,255,.12);
+  background:linear-gradient(145deg,rgba(23,26,38,.92),rgba(11,12,19,.96));
+  box-shadow:0 15px 40px rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.06);
+}
+.panel-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 16px;font-size:16px;font-weight:750;letter-spacing:.01em;color:#e7eaf2}
+.panel-title small{font-size:11px;font-weight:500;color:#8f97a8;letter-spacing:.08em;text-transform:uppercase}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.stat{
+  padding:16px 14px;border-radius:18px;text-align:center;
+  border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.035)
+}
+.stat p{margin:0 0 8px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#8f97a8}
+.stat strong{display:block;font-size:22px;font-weight:800;font-family:"JetBrains Mono",ui-monospace,monospace}
+.stat .green{color:var(--green)}.stat .red{color:#ff4d5e}.stat .gray{color:#9aa3b5}
+.lists{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:18px}
+.list-card{padding:16px;border-radius:18px;border:1px solid transparent}
+.list-card.ok{background:rgba(20,223,120,.07);border-color:rgba(20,223,120,.28)}
+.list-card.no{background:rgba(255,38,56,.07);border-color:rgba(255,38,56,.28)}
+.list-card h4{margin:0 0 10px;font-size:11px;font-weight:750;letter-spacing:.09em;text-transform:uppercase}
+.list-card.ok h4{color:#7ff0b5}.list-card.no h4{color:#ff9aa3}
+.list-card ul{margin:0;padding:0;list-style:none;font-size:12px;font-family:"JetBrains Mono",ui-monospace,monospace;line-height:1.7;max-height:150px;overflow-y:auto}
+.list-card.ok li{color:#b8f7d6}.list-card.no li{color:#ffc0c6}
+.list-card li.empty{opacity:.45;font-style:italic}
+.pattern-row{display:flex;gap:10px}
+.pattern-row input{
+  flex:1;min-width:0;padding:13px 15px;border-radius:14px;font-size:13px;
+  font-family:"JetBrains Mono",ui-monospace,monospace;color:#fff;outline:none;
+  border:1px solid rgba(255,255,255,.13);background:rgba(0,0,0,.35)
+}
+.pattern-row input:focus{border-color:rgba(255,38,56,.6);box-shadow:0 0 0 3px rgba(255,38,56,.12)}
+.pattern-row button{
+  padding:13px 20px;border-radius:14px;border:none;cursor:pointer;font-weight:750;font-size:13px;color:#fff;
+  background:linear-gradient(100deg,#ed1729,#b90020);box-shadow:0 8px 22px rgba(255,20,40,.22)
+}
+.pattern-row button:hover{filter:brightness(1.1)}
+.pattern-result{
+  margin:14px 0 0;padding:14px;border-radius:14px;min-height:44px;
+  background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.1);
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;line-height:1.6;
+  color:#aeb6c7;white-space:pre-wrap;overflow-x:auto
+}
+.pattern-result:empty{display:none}
+
+@media(max-width:600px){
+  .app{padding:22px 18px 22px}
+  .topbar{margin:3px 2px 30px}
+  .logo{width:68px;height:68px;flex-basis:68px;border-radius:21px;font-size:44px}
+  .logo:after{font-size:20px;right:7px;top:19px}
+  .brand{gap:12px}.brand-name{font-size:29px}.brand-sub{font-size:14px}
+  .head-right{gap:7px}.version{font-size:13px;padding:8px 11px}.icon-btn{display:none}
+  .hero{min-height:120px;padding:22px 20px;border-radius:23px;margin-bottom:20px}
+  .hero h2{font-size:clamp(27px,6vw,36px)}.hero p{font-size:14px}
+  .nfc-symbol{width:60px;height:60px;flex-basis:60px;font-size:30px}
+  .scanner{min-height:540px;padding:35px 15px 28px;border-radius:24px}
+  .scan-stage{width:min(290px,70vw);margin-bottom:28px}
+  .device{width:94px;height:155px;border-radius:15px}.device-nfc{width:53px;height:53px;font-size:29px}
+  .scanner h3{font-size:clamp(21px,5vw,28px)}
+  .scan-hint{font-size:16px;max-width:340px}
+  .actions{gap:14px;margin:20px 4px}
+  .action{min-height:76px;border-radius:20px;font-size:clamp(15px,3.8vw,19px)}
+  .btn-icon{font-size:23px;margin-right:8px}
+  .status{min-height:105px;padding:17px 18px;gap:14px;border-radius:21px}
+  .status-check{width:48px;height:48px;flex-basis:48px;font-size:29px;border-width:3px}
+  .status-copy{padding-left:14px}.status-copy strong{font-size:19px}.status-copy span{font-size:13px}
+  .signal{gap:3px;height:31px}.signal i{width:5px}.signal i:nth-child(1){height:9px}.signal i:nth-child(2){height:16px}.signal i:nth-child(3){height:23px}.signal i:nth-child(4){height:30px}
+  .features{gap:4px;margin-top:22px;padding:20px 0 12px}
+  .feature{gap:6px;font-size:11px}.feature b{font-size:22px}
+  .bottom-glow{margin-left:-18px;margin-right:-18px;margin-bottom:-22px}
+  .panel{padding:18px 16px;border-radius:20px}
+  .stats{gap:8px}.stat{padding:13px 8px;border-radius:15px}.stat strong{font-size:18px}
+  .lists{grid-template-columns:1fr}
+  .pattern-row{flex-direction:column}
+  .pattern-row button{padding:12px}
+}
+@media(max-width:360px){
+  .app{padding-left:12px;padding-right:12px}.brand-name{font-size:25px}.brand-sub{font-size:12px}
+  .hero{padding:18px 14px}.nfc-symbol{width:48px;height:48px;flex-basis:48px;font-size:25px}
+  .feature{font-size:10px}.feature b{font-size:19px}
+}
+
+/* === MOTION === */
+body:after{
+  content:"";position:fixed;inset:-35%;z-index:0;pointer-events:none;
+  background:radial-gradient(circle,rgba(255,24,48,.075) 0,transparent 38%);
+  animation:ambientDrift 13s ease-in-out infinite alternate;
+}
+.logo{animation:logoPulse 3.2s ease-in-out infinite}
+.logo:after{animation:nfcWave 1.8s ease-in-out infinite}
+@keyframes ambientDrift{from{transform:translate(-3%,-2%) scale(.95)}to{transform:translate(4%,3%) scale(1.08)}}
+@keyframes logoPulse{0%,100%{box-shadow:0 0 24px rgba(255,25,48,.24),inset 0 2px 2px rgba(255,255,255,.3)}50%{box-shadow:0 0 42px rgba(255,25,48,.48),inset 0 2px 2px rgba(255,255,255,.38)}}
+@keyframes nfcWave{0%,100%{opacity:.55;transform:rotate(-12deg) scale(.94)}50%{opacity:1;transform:rotate(-12deg) scale(1.08)}}
+@keyframes heroGlow{from{box-shadow:0 0 20px rgba(255,20,40,.07),inset 0 1px rgba(255,255,255,.06)}to{box-shadow:0 0 34px rgba(255,20,40,.19),inset 0 1px rgba(255,255,255,.09)}}
+@keyframes shinePass{0%,22%{transform:translateX(-120%)}58%,100%{transform:translateX(130%)}}
+@keyframes nfcPulse{0%,100%{transform:scale(1);box-shadow:0 0 20px rgba(255,20,40,.18),inset 0 0 20px rgba(255,20,40,.1)}50%{transform:scale(1.055);box-shadow:0 0 34px rgba(255,20,40,.38),inset 0 0 25px rgba(255,20,40,.16)}}
+@keyframes ringExpand{0%{transform:scale(.82);opacity:.7}100%{transform:scale(1.38);opacity:0}}
+@keyframes ringBreathe{0%,100%{opacity:.55;transform:scale(.98)}50%{opacity:1;transform:scale(1.025)}}
+@keyframes slowOrbit{to{transform:rotate(375deg)}}
+@keyframes radarPulse{0%,100%{transform:scale(.97);opacity:.3}50%{transform:scale(1.04);opacity:.8}}
+@keyframes deviceFloat{0%,100%{transform:translateY(0) rotate(5deg)}50%{transform:translateY(-11px) rotate(2deg)}}
+@keyframes deviceSignal{0%,100%{filter:drop-shadow(0 0 0 rgba(255,255,255,0))}50%{filter:drop-shadow(0 0 8px rgba(255,255,255,.65))}}
+@keyframes buttonShine{0%,18%{left:-65%}58%,100%{left:140%}}
+@keyframes buttonBreath{0%,100%{box-shadow:0 8px 25px rgba(255,20,40,.17),inset 0 1px rgba(255,255,255,.25)}50%{box-shadow:0 8px 34px rgba(255,20,40,.34),inset 0 1px rgba(255,255,255,.3)}}
+@keyframes checkGlow{0%,100%{box-shadow:0 0 0 rgba(20,223,120,0)}50%{box-shadow:0 0 20px rgba(20,223,120,.24)}}
+@keyframes signalBounce{from{transform:scaleY(.82);opacity:.65}to{transform:scaleY(1);opacity:1}}
+@keyframes featureFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@media(prefers-reduced-motion:reduce){
+  *,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}
+}
+</style>
+</head>
+<body>
+<main class="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">N</div>
+      <div><p class="brand-name">NITRO</p><p class="brand-sub">HOME ACCESS</p></div>
     </div>
-    <span class="text-[10px] px-2 py-1 rounded-full bg-white/5 border border-white/10 text-gray-300">v4.0</span>
+    <div class="head-right">
+      <span class="version">v4.0</span>
+      <button class="icon-btn" type="button" aria-label="Pengaturan" onclick="showMessage('Pengaturan belum dihubungkan.','info')">⚙</button>
+    </div>
   </header>
 
-  <main class="w-full max-w-md glass rounded-3xl shadow-2xl p-6 sm:p-8 fade-in">
-    <div class="flex items-center justify-between mb-6">
-      <div>
-        <h1 class="text-2xl font-extrabold tracking-tight">Smart <span class="grad-text">NFC Access</span></h1>
-        <p class="text-xs text-gray-400 mt-1">Scan kartu apa pun • Otomatis terpisah</p>
+  <section class="hero">
+    <div>
+      <h2>Smart <span>NFC Access</span></h2>
+      <p>Scan kartu apa pun • Otomatis terpisah • 4G LTE</p>
+    </div>
+    <div class="nfc-symbol" aria-hidden="true">)))</div>
+  </section>
+
+  <section class="scanner" aria-live="polite">
+    <div class="scan-stage" id="scanRing">
+      <div class="radar"></div>
+      <div class="device" aria-hidden="true">
+        <div class="device-nfc">)))</div>
+        <div class="device-lines"></div>
       </div>
-      <div id="statusLed" class="led led-red"></div>
     </div>
+    <h3 id="scanTitle">Menunggu <span class="red">Kartu/HP NFC...</span></h3>
+    <p class="scan-hint" id="scanHint">Tempelkan HP/kartu apa pun<br>ke belakang HP ini</p>
+  </section>
 
-    <div class="bg-black/40 rounded-2xl p-6 text-center border border-white/10">
-      <div id="scanRing" class="scan-ring mb-4"><span class="text-5xl">📱</span></div>
-      <p id="statusText" class="text-lg font-semibold text-red-400">Menunggu Kartu/HP NFC...</p>
-      <p id="subText" class="text-xs text-gray-500 mt-1">Tempelkan HP/kartu apa pun ke belakang HP ini</p>
-    </div>
-
-    <button id="scanBtn" class="btn-glow mt-6 w-full py-3.5 rounded-xl bg-gradient-to-r from-red-600 to-red-500 hover:from-red-500 hover:to-red-400 active:scale-95 transition font-bold text-white disabled:opacity-50">
-      Aktifkan Mode NFC HP
+  <section class="actions">
+    <button class="action scan-btn" id="scanButton" type="button">
+      <span class="btn-icon">◉</span><span id="scanButtonText">Aktifkan Mode NFC HP</span>
     </button>
-
-    <button id="openBtn" class="mt-3 w-full py-3.5 rounded-xl bg-gradient-to-r from-sky-600 to-cyan-500 hover:from-sky-500 hover:to-cyan-400 active:scale-95 transition font-bold text-white">
-      🔓 Buka Pintu dari HP
+    <button class="action open-btn" id="openButton" type="button">
+      <span class="btn-icon">🔒</span>Buka Pintu dari HP
+      <span style="float:right;margin-right:20px">›</span>
     </button>
+  </section>
 
-    <div id="resultBox" class="mt-4 hidden rounded-xl p-4 text-sm fade-in"></div>
+  <section class="status">
+    <div class="status-check" id="statusIcon">✓</div>
+    <div class="status-copy">
+      <strong id="statusText">Siap Digunakan</strong>
+      <span id="subText">Aplikasi NFC aktif dan siap scan</span>
+    </div>
+    <div class="signal" aria-label="Sinyal aktif"><i></i><i></i><i></i><i></i></div>
+  </section>
 
-    <div class="mt-6 grid grid-cols-3 gap-2 text-center">
-      <div class="bg-white/5 rounded-xl py-3 border border-white/10">
-        <p class="text-[10px] text-gray-400">Terdaftar</p>
-        <p id="regCount" class="mono text-sm font-semibold mt-1 text-green-400">0</p>
-      </div>
-      <div class="bg-white/5 rounded-xl py-3 border border-white/10">
-        <p class="text-[10px] text-gray-400">Asing</p>
-        <p id="unknownCount" class="mono text-sm font-semibold mt-1 text-red-400">0</p>
-      </div>
-      <div class="bg-white/5 rounded-xl py-3 border border-white/10">
-        <p class="text-[10px] text-gray-400">Status Pintu</p>
-        <p id="doorStatus" class="text-xs font-semibold mt-1 text-gray-400">—</p>
-      </div>
+  <div id="resultBox" class="message" role="status" aria-live="polite"></div>
+
+  <!-- STATISTIK & DAFTAR KARTU -->
+  <section class="panel">
+    <h3 class="panel-title">Ringkasan Kartu <small>Otomatis Terpisah</small></h3>
+    <div class="stats">
+      <div class="stat"><p>Terdaftar</p><strong id="regCount" class="green">0</strong></div>
+      <div class="stat"><p>Asing</p><strong id="unknownCount" class="red">0</strong></div>
+      <div class="stat"><p>Status Pintu</p><strong id="doorStatus" class="gray">—</strong></div>
     </div>
 
-    <!-- Daftar kartu terpisah -->
-    <div class="mt-6">
-      <p class="text-xs text-gray-400 mb-2">📋 Daftar Kartu (Otomatis Terpisah)</p>
-      <div class="grid grid-cols-2 gap-3">
-        <div class="bg-green-900/20 border border-green-500/30 rounded-xl p-3">
-          <p class="text-[10px] text-green-300 font-semibold mb-1">TERDAFTAR ✅</p>
-          <ul id="registeredList" class="text-[11px] mono space-y-1 text-green-200"></ul>
-        </div>
-        <div class="bg-red-900/20 border border-red-500/30 rounded-xl p-3">
-          <p class="text-[10px] text-red-300 font-semibold mb-1">TIDAK TERDAFTAR ❌</p>
-          <ul id="unknownList" class="text-[11px] mono space-y-1 text-red-200"></ul>
-        </div>
+    <div class="lists">
+      <div class="list-card ok">
+        <h4>Terdaftar ✅</h4>
+        <ul id="registeredList"><li class="empty">Kosong</li></ul>
+      </div>
+      <div class="list-card no">
+        <h4>Tidak Terdaftar ❌</h4>
+        <ul id="unknownList"><li class="empty">Kosong</li></ul>
       </div>
     </div>
-  </main>
+  </section>
 
-  <footer class="mt-6 text-center text-[11px] text-gray-500 fade-in">
-    <p>© 2025 Nitro Home • Web NFC + ESP32 + 4G LTE + Vercel</p>
+  <!-- PATTERN ENGINE -->
+  <section class="panel">
+    <h3 class="panel-title">Pattern Engine <small>UID Brute Smarter</small></h3>
+    <div class="pattern-row">
+      <input id="patternInput" placeholder="Contoh: C97F2F10,C97F2F11,C97F2F12" />
+      <button id="patternBtn" type="button">Analisis</button>
+    </div>
+    <pre id="patternResult" class="pattern-result"></pre>
+  </section>
+
+  <footer class="features">
+    <div class="feature"><b>🛡️</b><span>Aman<br>&amp; Terpercaya</span></div>
+    <div class="feature"><b>⚡</b><span>Cepat<br>&amp; Akurat</span></div>
+    <div class="feature"><b>🚀</b><span>Mudah<br>Digunakan</span></div>
   </footer>
+  <div class="bottom-glow"></div>
+</main>
 
-  <script>
-    const statusLed  = document.getElementById("statusLed");
-    const statusText = document.getElementById("statusText");
-    const subText    = document.getElementById("subText");
-    const scanBtn    = document.getElementById("scanBtn");
-    const openBtn    = document.getElementById("openBtn");
-    const resultBox  = document.getElementById("resultBox");
-    const scanRing   = document.getElementById("scanRing");
-    const doorStatus = document.getElementById("doorStatus");
-    const regCount   = document.getElementById("regCount");
-    const unknownCount = document.getElementById("unknownCount");
-    const registeredList = document.getElementById("registeredList");
-    const unknownList = document.getElementById("unknownList");
+<script>
+/* ===== ELEMEN ===== */
+const statusIcon   = document.getElementById("statusIcon");
+const statusText   = document.getElementById("statusText");
+const subText      = document.getElementById("subText");
+const scanBtn      = document.getElementById("scanButton");
+const scanBtnText  = document.getElementById("scanButtonText");
+const openBtn      = document.getElementById("openButton");
+const resultBox    = document.getElementById("resultBox");
+const scanRing     = document.getElementById("scanRing");
+const scanTitle    = document.getElementById("scanTitle");
+const scanHint     = document.getElementById("scanHint");
+const doorStatus   = document.getElementById("doorStatus");
+const regCount     = document.getElementById("regCount");
+const unknownCount = document.getElementById("unknownCount");
+const registeredList = document.getElementById("registeredList");
+const unknownList  = document.getElementById("unknownList");
+const patternInput = document.getElementById("patternInput");
+const patternBtn   = document.getElementById("patternBtn");
+const patternResult= document.getElementById("patternResult");
 
-    function setState(state) {
-      if (state === "granted") {
-        statusLed.className = "led led-green";
-        scanRing.classList.add("active");
-        statusText.textContent = "AKSES DITERIMA ✅";
-        statusText.className = "text-lg font-semibold text-green-400";
-        subText.textContent = "Silakan buka pintu";
-      } else if (state === "denied") {
-        statusLed.className = "led led-red";
-        scanRing.classList.remove("active");
-        statusText.textContent = "AKSES DITOLAK ❌";
-        statusText.className = "text-lg font-semibold text-red-500";
-        subText.textContent = "Kartu tidak terdaftar (otomatis dicatat)";
+/* ===== PESAN ===== */
+function showMessage(html, type = "info") {
+  resultBox.innerHTML = html;
+  resultBox.className = `message show ${type}`;
+  resultBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+/* ===== STATE UI ===== */
+function setState(state) {
+  if (state === "granted") {
+    statusIcon.style.borderColor = "#14df78";
+    statusIcon.style.color = "#14df78";
+    scanRing.classList.add("active");
+    statusText.textContent = "AKSES DITERIMA ✅";
+    statusText.style.color = "#14df78";
+    subText.textContent = "Silakan buka pintu";
+    scanTitle.innerHTML = 'NFC <span class="red">Berhasil Terdeteksi</span>';
+    scanHint.textContent = "Kartu terdaftar — akses diberikan";
+  } else if (state === "denied") {
+    statusIcon.style.borderColor = "#ff4d5e";
+    statusIcon.style.color = "#ff4d5e";
+    scanRing.classList.remove("active");
+    statusText.textContent = "AKSES DITOLAK ❌";
+    statusText.style.color = "#ff4d5e";
+    subText.textContent = "Kartu tidak terdaftar (otomatis dicatat)";
+    scanTitle.innerHTML = 'NFC <span class="red">Akses Ditolak</span>';
+    scanHint.textContent = "Kartu asing — tercatat otomatis";
+  } else {
+    statusIcon.style.borderColor = "#14df78";
+    statusIcon.style.color = "#14df78";
+    scanRing.classList.remove("active");
+    statusText.textContent = "Siap Digunakan";
+    statusText.style.color = "#14df78";
+    subText.textContent = "Aplikasi NFC aktif dan siap scan";
+    scanTitle.innerHTML = 'Menunggu <span class="red">Kartu/HP NFC...</span>';
+    scanHint.innerHTML = "Tempelkan HP/kartu apa pun<br>ke belakang HP ini";
+  }
+}
+
+/* ===== API ===== */
+async function verifyCard(uid, source) {
+  try {
+    const res = await fetch("/api/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ uid, source })
+    });
+    return await res.json();
+  } catch (e) {
+    return { granted: false, message: "Gagal konek ke server" };
+  }
+}
+
+async function refreshLists() {
+  try {
+    const res = await fetch("/api/cards");
+    const data = await res.json();
+    const reg = data.registered || [];
+    const unk = data.unknown || [];
+    regCount.textContent = reg.length;
+    unknownCount.textContent = unk.length;
+    registeredList.innerHTML = reg.length
+      ? reg.map(c => `<li>• ${c.uid}</li>`).join("")
+      : `<li class="empty">Kosong</li>`;
+    unknownList.innerHTML = unk.length
+      ? unk.map(c => `<li>• ${c.uid}</li>`).join("")
+      : `<li class="empty">Kosong</li>`;
+  } catch (e) {}
+}
+
+/* ===== SCAN NFC ===== */
+async function startScan() {
+  if (!("NDEFReader" in window)) {
+    showMessage("⚠️ Browser tidak mendukung Web NFC.<br>Gunakan <b>Chrome Android</b> via <b>HTTPS</b>.", "error");
+    return;
+  }
+  try {
+    const ndef = new NDEFReader();
+    await ndef.scan();
+    scanBtn.disabled = true;
+    scanBtnText.textContent = "Memindai... (Tempelkan Kartu/HP)";
+    scanRing.classList.add("scanning");
+    scanTitle.innerHTML = 'Menunggu <span class="red">Kartu/HP NFC...</span>';
+    scanHint.textContent = "Dekatkan kartu atau tag NFC ke belakang HP";
+    showMessage("Pemindaian aktif. Dekatkan kartu atau tag NFC ke ponsel.", "info");
+
+    ndef.onreading = async ({ serialNumber }) => {
+      const uid = serialNumber.replace(/:/g, "").toUpperCase();
+      const data = await verifyCard(uid, "hp_nfc");
+
+      if (data.granted) {
+        setState("granted");
+        showMessage(`<b>UID:</b> ${uid}<br><b>Kategori:</b> TERDAFTAR ✅<br><b>Status:</b> ${data.message}`, "success");
+        if (navigator.vibrate) navigator.vibrate([100, 50, 200]);
       } else {
-        statusLed.className = "led led-red";
-        scanRing.classList.remove("active");
-        statusText.textContent = "Menunggu Kartu/HP NFC...";
-        statusText.className = "text-lg font-semibold text-red-400";
-        subText.textContent = "Tempelkan HP/kartu apa pun ke belakang HP ini";
-      }
-    }
-
-    async function verifyCard(uid, source) {
-      try {
-        const res = await fetch("/api/verify", {
+        setState("denied");
+        showMessage(`<b>UID:</b> ${uid}<br><b>Kategori:</b> TIDAK TERDAFTAR ❌<br><b>Status:</b> ${data.message}`, "error");
+        if (navigator.vibrate) navigator.vibrate(300);
+        await fetch("/api/cards", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ uid, source })
+          body: JSON.stringify({ uid, action: "add_unknown" })
         });
-        return await res.json();
-      } catch (err) {
-        return { granted: false, message: "Gagal konek ke server" };
-      }
-    }
-
-    async function refreshLists() {
-      try {
-        const res = await fetch("/api/cards");
-        const data = await res.json();
-        const reg = data.registered || [];
-        const unk = data.unknown || [];
-
-        regCount.textContent = reg.length;
-        unknownCount.textContent = unk.length;
-
-        registeredList.innerHTML = reg.length
-          ? reg.map(c => `<li>• ${c.uid}</li>`).join("")
-          : `<li class="text-green-400/50">Kosong</li>`;
-
-        unknownList.innerHTML = unk.length
-          ? unk.map(c => `<li>• ${c.uid}</li>`).join("")
-          : `<li class="text-red-400/50">Kosong</li>`;
-      } catch (e) {}
-    }
-
-    async function startScan() {
-      if (!("NDEFReader" in window)) {
-        resultBox.classList.remove("hidden");
-        resultBox.className = "mt-4 rounded-xl p-4 text-sm bg-yellow-900/40 border border-yellow-500/40 text-yellow-300";
-        resultBox.innerHTML = "⚠️ Browser tidak mendukung Web NFC.<br>Gunakan <b>Chrome Android</b> via <b>HTTPS</b>.";
-        return;
       }
 
-      try {
-        const ndef = new NDEFReader();
-        await ndef.scan();
-        scanBtn.textContent = "Memindai... (Tempelkan Kartu/HP)";
-        scanBtn.disabled = true;
-        setState("idle");
+      refreshLists();
+      scanBtn.disabled = false;
+      scanBtnText.textContent = "Pindai Ulang";
+      scanRing.classList.remove("scanning");
+    };
 
-        ndef.onreading = async ({ serialNumber }) => {
-          const uid = serialNumber.replace(/:/g, "").toUpperCase();
-          const data = await verifyCard(uid, "hp_nfc");
-          resultBox.classList.remove("hidden");
+    ndef.onreadingerror = () => {
+      showMessage("Gagal membaca. Tempelkan ulang.", "error");
+      scanBtn.disabled = false;
+      scanBtnText.textContent = "Coba Lagi";
+      scanRing.classList.remove("scanning");
+    };
+  } catch (err) {
+    showMessage("Gagal memulai: " + err.message, "error");
+    scanBtn.disabled = false;
+    scanBtnText.textContent = "Coba Lagi";
+    scanRing.classList.remove("scanning");
+  }
+}
 
-          if (data.granted) {
-            setState("granted");
-            resultBox.className = "mt-4 rounded-xl p-4 text-sm bg-green-900/40 border border-green-500/40 text-green-300";
-            resultBox.innerHTML = `<b>UID:</b> ${uid}<br><b>Kategori:</b> TERDAFTAR ✅<br><b>Status:</b> ${data.message}`;
-            if (navigator.vibrate) navigator.vibrate([100, 50, 200]);
-          } else {
-            setState("denied");
-            resultBox.className = "mt-4 rounded-xl p-4 text-sm bg-red-900/40 border border-red-500/40 text-red-300";
-            resultBox.innerHTML = `<b>UID:</b> ${uid}<br><b>Kategori:</b> TIDAK TERDAFTAR ❌<br><b>Status:</b> ${data.message}`;
-            if (navigator.vibrate) navigator.vibrate(300);
-          }
+/* ===== REMOTE OPEN ===== */
+async function remoteOpen() {
+  try {
+    const res = await fetch("/api/device", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "open", source: "hp_remote", network: "4g" })
+    });
+    const data = await res.json();
+    showMessage(`<b>Remote:</b> ${data.message || "Perintah dikirim"}`, "info");
+    if (navigator.vibrate) navigator.vibrate(150);
+  } catch (err) {
+    showMessage("Gagal mengirim: " + err.message, "error");
+  }
+}
 
-          // Tambah ke daftar terpisah
-          const action = data.granted ? null : "add_unknown";
-          if (action) {
-            await fetch("/api/cards", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ uid, action })
-            });
-          }
-          refreshLists();
-
-          scanBtn.disabled = false;
-          scanBtn.textContent = "Pindai Ulang";
-        };
-
-        ndef.onreadingerror = () => {
-          resultBox.classList.remove("hidden");
-          resultBox.className = "mt-4 rounded-xl p-4 text-sm bg-red-900/40 border border-red-500/40 text-red-300";
-          resultBox.textContent = "Gagal membaca. Tempelkan ulang.";
-          scanBtn.disabled = false;
-          scanBtn.textContent = "Coba Lagi";
-        };
-      } catch (err) {
-        resultBox.classList.remove("hidden");
-        resultBox.className = "mt-4 rounded-xl p-4 text-sm bg-red-900/40 border border-red-500/40 text-red-300";
-        resultBox.textContent = "Gagal memulai: " + err.message;
-        scanBtn.disabled = false;
-        scanBtn.textContent = "Coba Lagi";
-      }
+/* ===== POLL STATUS PINTU ===== */
+async function pollStatus() {
+  try {
+    const res = await fetch("/api/device");
+    const data = await res.json();
+    if (data.online) {
+      doorStatus.textContent = data.doorOpen ? "TERBUKA" : "TERTUTUP";
+      doorStatus.className = data.doorOpen ? "green" : "gray";
+    } else {
+      doorStatus.textContent = "OFFLINE";
+      doorStatus.className = "gray";
     }
+  } catch (e) {}
+}
 
-    async function remoteOpen() {
-      try {
-        const res = await fetch("/api/device", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "open", source: "hp_remote", network: "4g" })
-        });
-        const data = await res.json();
-        resultBox.classList.remove("hidden");
-        resultBox.className = "mt-4 rounded-xl p-4 text-sm bg-sky-900/40 border border-sky-500/40 text-sky-300";
-        resultBox.innerHTML = `<b>Remote:</b> ${data.message || "Perintah dikirim"}`;
-        if (navigator.vibrate) navigator.vibrate(150);
-      } catch (err) {
-        resultBox.classList.remove("hidden");
-        resultBox.className = "mt-4 rounded-xl p-4 text-sm bg-red-900/40 border border-red-500/40 text-red-300";
-        resultBox.textContent = "Gagal mengirim: " + err.message;
-      }
-    }
+/* ===== PATTERN ENGINE ===== */
+async function analyzePattern() {
+  const raw = patternInput.value.trim();
+  if (!raw) {
+    patternResult.textContent = "Masukkan UID dulu.";
+    return;
+  }
+  const uids = raw.split(",").map(s => s.trim()).filter(Boolean);
+  try {
+    const res = await fetch("/api/pattern", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ uids, count: 16 })
+    });
+    const data = await res.json();
+    patternResult.textContent = JSON.stringify(data, null, 2);
+  } catch (e) {
+    patternResult.textContent = "Gagal menganalisis: " + e.message;
+  }
+}
 
-    async function pollStatus() {
-      try {
-        const res = await fetch("/api/device");
-        const data = await res.json();
-        if (data.online) {
-          doorStatus.textContent = data.doorOpen ? "TERBUKA" : "TERTUTUP";
-          doorStatus.className = "text-xs font-semibold mt-1 " + (data.doorOpen ? "text-green-400" : "text-gray-300");
-        } else {
-          doorStatus.textContent = "OFFLINE";
-          doorStatus.className = "text-xs font-semibold mt-1 text-gray-500";
-        }
-      } catch (e) {}
-    }
+/* ===== EVENT & LOOP ===== */
+scanBtn.addEventListener("click", startScan);
+openBtn.addEventListener("click", remoteOpen);
+patternBtn.addEventListener("click", analyzePattern);
 
-    scanBtn.addEventListener("click", startScan);
-    openBtn.addEventListener("click", remoteOpen);
-    setInterval(pollStatus, 5000);
-    setInterval(refreshLists, 4000);
-    pollStatus();
-    refreshLists();
-  </script>
+setInterval(pollStatus, 5000);
+setInterval(refreshLists, 4000);
+pollStatus();
+refreshLists();
+</script>
 </body>
 </html>
