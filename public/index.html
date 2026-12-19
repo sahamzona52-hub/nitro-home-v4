@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="theme-color" content="#0b0b14" />
+  <title>Nitro Home Access v4</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <style>
+    * { font-family: 'Inter', sans-serif; }
+    body {
+      background:
+        radial-gradient(1200px 600px at 50% -10%, rgba(255,45,45,.18), transparent 60%),
+        radial-gradient(800px 500px at 90% 110%, rgba(56,189,248,.12), transparent 60%),
+        #0b0b14;
+      min-height: 100vh;
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .glass {
+      background: rgba(255,255,255,0.045);
+      backdrop-filter: blur(18px);
+      border: 1px solid rgba(255,255,255,0.09);
+    }
+    .led { width:16px; height:16px; border-radius:9999px; display:inline-block; transition:all .3s; }
+    .led-red   { background:#ff2d2d; box-shadow:0 0 14px #ff2d2d, 0 0 40px rgba(255,45,45,.5); animation:pulse 1.4s infinite; }
+    .led-green { background:#22ff88; box-shadow:0 0 14px #22ff88, 0 0 40px rgba(34,255,136,.5); }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.35} }
+    .scan-ring { position:relative; width:150px; height:150px; margin:0 auto; display:flex; align-items:center; justify-content:center; }
+    .scan-ring::before, .scan-ring::after {
+      content:""; position:absolute; inset:0; border-radius:50%;
+      border:2px solid rgba(255,45,45,.45);
+      animation:ring 2.2s cubic-bezier(.2,.6,.3,1) infinite;
+    }
+    .scan-ring::after { animation-delay:1.1s; }
+    @keyframes ring { 0%{transform:scale(.75);opacity:.9} 100%{transform:scale(1.45);opacity:0} }
+    .scan-ring.active::before, .scan-ring.active::after { border-color: rgba(34,255,136,.55); }
+    .grad-text {
+      background: linear-gradient(90deg,#ff4d4d,#ff8a5b,#38bdf8);
+      -webkit-background-clip:text; background-clip:text; color:transparent;
+    }
+    .btn-glow { box-shadow: 0 10px 30px -8px rgba(255,45,45,.7); }
+    .fade-in { animation: fadeIn .5s ease both; }
+    @keyframes fadeIn { from{opacity:0; transform:translateY(8px)} to{opacity:1; transform:none} }
+  </style>
+</head>
+<body class="text-white flex flex-col items-center justify-center p-4 py-8">
+
+  <header class="w-full max-w-md flex items-center justify-between mb-6 fade-in">
+    <div class="flex items-center gap-2">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-red-500 to-orange-400 flex items-center justify-center font-extrabold text-white shadow-lg shadow-red-900/40">N</div>
+      <div>
+        <p class="font-bold leading-none">NITRO</p>
+        <p class="text-[10px] text-gray-400 tracking-widest">HOME ACCESS</p>
+      </div>
+    </div>
+    <span class="text-[10px] px-2 py-1 rounded-full bg-white/5 border border-white/10 text-gray-300">v4.0</span>
+  </header>
+
+  <main class="w-full max-w-md glass rounded-3xl shadow-2xl p-6 sm:p-8 fade-in">
+    <div class="flex items-center justify-between mb-6">
+      <div>
+        <h1 class="text-2xl font-extrabold tracking-tight">Smart <span class="grad-text">NFC Access</span></h1>
+        <p class="text-xs text-gray-400 mt-1">Scan kartu apa pun • Otomatis terpisah</p>
+      </div>
+      <div id="statusLed" class="led led-red"></div>
+    </div>
+
+    <div class="bg-black/40 rounded-2xl p-6 text-center border border-white/10">
+      <div id="scanRing" class="scan-ring mb-4"><span class="text-5xl">📱</span></div>
+      <p id="statusText" class="text-lg font-semibold text-red-400">Menunggu Kartu/HP NFC...</p>
+      <p id="subText" class="text-xs text-gray-500 mt-1">Tempelkan HP/kartu apa pun ke belakang HP ini</p>
+    </div>
+
+    <button id="scanBtn" class="btn-glow mt-6 w-full py-3.5 rounded-xl bg-gradient-to-r from-red-600 to-red-500 hover:from-red-500 hover:to-red-400 active:scale-95 transition font-bold text-white disabled:opacity-50">
+      Aktifkan Mode NFC HP
+    </button>
+
+    <button id="openBtn" class="mt-3 w-full py-3.5 rounded-xl bg-gradient-to-r from-sky-600 to-cyan-500 hover:from-sky-500 hover:to-cyan-400 active:scale-95 transition font-bold text-white">
+      🔓 Buka Pintu dari HP
+    </button>
+
+    <div id="resultBox" class="mt-4 hidden rounded-xl p-4 text-sm fade-in"></div>
+
+    <div class="mt-6 grid grid-cols-3 gap-2 text-center">
+      <div class="bg-white/5 rounded-xl py-3 border border-white/10">
+        <p class="text-[10px] text-gray-400">Terdaftar</p>
+        <p id="regCount" class="mono text-sm font-semibold mt-1 text-green-400">0</p>
+      </div>
+      <div class="bg-white/5 rounded-xl py-3 border border-white/10">
+        <p class="text-[10px] text-gray-400">Asing</p>
+        <p id="unknownCount" class="mono text-sm font-semibold mt-1 text-red-400">0</p>
+      </div>
+      <div class="bg-white/5 rounded-xl py-3 border border-white/10">
+        <p class="text-[10px] text-gray-400">Status Pintu</p>
+        <p id="doorStatus" class="text-xs font-semibold mt-1 text-gray-400">—</p>
+      </div>
+    </div>
+
+    <!-- Daftar kartu terpisah -->
+    <div class="mt-6">
+      <p class="text-xs text-gray-400 mb-2">📋 Daftar Kartu (Otomatis Terpisah)</p>
+      <div class="grid grid-cols-2 gap-3">
+        <div class="bg-green-900/20 border border-green-500/30 rounded-xl p-3">
+          <p class="text-[10px] text-green-300 font-semibold mb-1">TERDAFTAR ✅</p>
+          <ul id="registeredList" class="text-[11px] mono space-y-1 text-green-200"></ul>
+        </div>
+        <div class="bg-red-900/20 border border-red-500/30 rounded-xl p-3">
+          <p class="text-[10px] text-red-300 font-semibold mb-1">TIDAK TERDAFTAR ❌</p>
+          <ul id="unknownList" class="text-[11px] mono space-y-1 text-red-200"></ul>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="mt-6 text-center text-[11px] text-gray-500 fade-in">
+    <p>© 2025 Nitro Home • Web NFC + ESP32 + 4G LTE + Vercel</p>
+  </footer>
+
+  <script>
+    const statusLed  = document.getElementById("statusLed");
+    const statusText = document.getElementById("statusText");
+    const subText    = document.getElementById("subText");
+    const scanBtn    = document.getElementById("scanBtn");
+    const openBtn    = document.getElementById("openBtn");
+    const resultBox  = document.getElementById("resultBox");
+    const scanRing   = document.getElementById("scanRing");
+    const doorStatus = document.getElementById("doorStatus");
+    const regCount   = document.getElementById("regCount");
+    const unknownCount = document.getElementById("unknownCount");
+    const registeredList = document.getElementById("registeredList");
+    const unknownList = document.getElementById("unknownList");
+
+    function setState(state) {
+      if (state === "granted") {
+        statusLed.className = "led led-green";
+        scanRing.classList.add("active");
+        statusText.textContent = "AKSES DITERIMA ✅";
+        statusText.className = "text-lg font-semibold text-green-400";
+        subText.textContent = "Silakan buka pintu";
+      } else if (state === "denied") {
+        statusLed.className = "led led-red";
+        scanRing.classList.remove("active");
+        statusText.textContent = "AKSES DITOLAK ❌";
+        statusText.className = "text-lg font-semibold text-red-500";
+        subText.textContent = "Kartu tidak terdaftar (otomatis dicatat)";
+      } else {
+        statusLed.className = "led led-red";
+        scanRing.classList.remove("active");
+        statusText.textContent = "Menunggu Kartu/HP NFC...";
+        statusText.className = "text-lg font-semibold text-red-400";
+        subText.textContent = "Tempelkan HP/kartu apa pun ke belakang HP ini";
+      }
+    }
+
+    async function verifyCard(uid, source) {
+      try {
+        const res = await fetch("/api/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ uid, source })
+        });
+        return await res.json();
+      } catch (err) {
+        return { granted: false, message: "Gagal konek ke server" };
+      }
+    }
+
+    async function refreshLists() {
+      try {
+        const res = await fetch("/api/cards");
+        const data = await res.json();
+        const reg = data.registered || [];
+        const unk = data.unknown || [];
+
+        regCount.textContent = reg.length;
+        unknownCount.textContent = unk.length;
+
+        registeredList.innerHTML = reg.length
+          ? reg.map(c => `<li>• ${c.uid}</li>`).join("")
+          : `<li class="text-green-400/50">Kosong</li>`;
+
+        unknownList.innerHTML = unk.length
+          ? unk.map(c => `<li>• ${c.uid}</li>`).join("")
+          : `<li class="text-red-400/50">Kosong</li>`;
+      } catch (e) {}
+    }
+
+    async function startScan() {
+      if (!("NDEFReader" in window)) {
+        resultBox.classList.remove("hidden");
+        resultBox.className = "mt-4 rounded-xl p-4 text-sm bg-yellow-900/40 border border-yellow-500/40 text-yellow-300";
+        resultBox.innerHTML = "⚠️ Browser tidak mendukung Web NFC.<br>Gunakan <b>Chrome Android</b> via <b>HTTPS</b>.";
+        return;
+      }
+
+      try {
+        const ndef = new NDEFReader();
+        await ndef.scan();
+        scanBtn.textContent = "Memindai... (Tempelkan Kartu/HP)";
+        scanBtn.disabled = true;
+        setState("idle");
+
+        ndef.onreading = async ({ serialNumber }) => {
+          const uid = serialNumber.replace(/:/g, "").toUpperCase();
+          const data = await verifyCard(uid, "hp_nfc");
+          resultBox.classList.remove("hidden");
+
+          if (data.granted) {
+            setState("granted");
+            resultBox.className = "mt-4 rounded-xl p-4 text-sm bg-green-900/40 border border-green-500/40 text-green-300";
+            resultBox.innerHTML = `<b>UID:</b> ${uid}<br><b>Kategori:</b> TERDAFTAR ✅<br><b>Status:</b> ${data.message}`;
+            if (navigator.vibrate) navigator.vibrate([100, 50, 200]);
+          } else {
+            setState("denied");
+            resultBox.className = "mt-4 rounded-xl p-4 text-sm bg-red-900/40 border border-red-500/40 text-red-300";
+            resultBox.innerHTML = `<b>UID:</b> ${uid}<br><b>Kategori:</b> TIDAK TERDAFTAR ❌<br><b>Status:</b> ${data.message}`;
+            if (navigator.vibrate) navigator.vibrate(300);
+          }
+
+          // Tambah ke daftar terpisah
+          const action = data.granted ? null : "add_unknown";
+          if (action) {
+            await fetch("/api/cards", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ uid, action })
+            });
+          }
+          refreshLists();
+
+          scanBtn.disabled = false;
+          scanBtn.textContent = "Pindai Ulang";
+        };
+
+        ndef.onreadingerror = () => {
+          resultBox.classList.remove("hidden");
+          resultBox.className = "mt-4 rounded-xl p-4 text-sm bg-red-900/40 border border-red-500/40 text-red-300";
+          resultBox.textContent = "Gagal membaca. Tempelkan ulang.";
+          scanBtn.disabled = false;
+          scanBtn.textContent = "Coba Lagi";
+        };
+      } catch (err) {
+        resultBox.classList.remove("hidden");
+        resultBox.className = "mt-4 rounded-xl p-4 text-sm bg-red-900/40 border border-red-500/40 text-red-300";
+        resultBox.textContent = "Gagal memulai: " + err.message;
+        scanBtn.disabled = false;
+        scanBtn.textContent = "Coba Lagi";
+      }
+    }
+
+    async function remoteOpen() {
+      try {
+        const res = await fetch("/api/device", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "open", source: "hp_remote", network: "4g" })
+        });
+        const data = await res.json();
+        resultBox.classList.remove("hidden");
+        resultBox.className = "mt-4 rounded-xl p-4 text-sm bg-sky-900/40 border border-sky-500/40 text-sky-300";
+        resultBox.innerHTML = `<b>Remote:</b> ${data.message || "Perintah dikirim"}`;
+        if (navigator.vibrate) navigator.vibrate(150);
+      } catch (err) {
+        resultBox.classList.remove("hidden");
+        resultBox.className = "mt-4 rounded-xl p-4 text-sm bg-red-900/40 border border-red-500/40 text-red-300";
+        resultBox.textContent = "Gagal mengirim: " + err.message;
+      }
+    }
+
+    async function pollStatus() {
+      try {
+        const res = await fetch("/api/device");
+        const data = await res.json();
+        if (data.online) {
+          doorStatus.textContent = data.doorOpen ? "TERBUKA" : "TERTUTUP";
+          doorStatus.className = "text-xs font-semibold mt-1 " + (data.doorOpen ? "text-green-400" : "text-gray-300");
+        } else {
+          doorStatus.textContent = "OFFLINE";
+          doorStatus.className = "text-xs font-semibold mt-1 text-gray-500";
+        }
+      } catch (e) {}
+    }
+
+    scanBtn.addEventListener("click", startScan);
+    openBtn.addEventListener("click", remoteOpen);
+    setInterval(pollStatus, 5000);
+    setInterval(refreshLists, 4000);
+    pollStatus();
+    refreshLists();
+  </script>
+</body>
+</html>
