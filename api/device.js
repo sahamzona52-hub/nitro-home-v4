@@ -14,9 +14,15 @@ let lastStatus = {
 let unknownDevices = [];
 
 export default function handler(req, res) {
+  res.setHeader("Cache-Control", "no-store");
+
   if (req.method === "GET") {
-    return res.status(200).json({ ...lastStatus, unknownCount: unknownDevices.length });
+    return res.status(200).json({
+      ...lastStatus,
+      unknownCount: unknownDevices.length
+    });
   }
+
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
   }
@@ -26,7 +32,7 @@ export default function handler(req, res) {
   if (action === "status") {
     lastStatus.online = true;
     lastStatus.lastSeen = new Date().toISOString();
-    lastStatus.network = network || "unknown";
+    lastStatus.network = network || "4g_lte";
     return res.status(200).json({ ok: true, status: lastStatus });
   }
 
@@ -42,7 +48,6 @@ export default function handler(req, res) {
     lastStatus.source = source || "esp32";
     lastStatus.network = network || "4g_lte";
 
-    // Kartu asing otomatis tercatat terpisah
     if (!granted) {
       if (!unknownDevices.find(c => c.uid === cleanUid)) {
         unknownDevices.push({
@@ -71,6 +76,7 @@ export default function handler(req, res) {
     lastStatus.lastAction = "remote_open";
     lastStatus.source = source || "hp";
     lastStatus.network = network || "4g";
+
     return res.status(200).json({
       ok: true,
       message: "Perintah buka pintu dikirim",
