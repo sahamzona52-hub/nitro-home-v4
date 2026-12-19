@@ -1,9 +1,10 @@
 // api/verify.js
 const ALLOWED_UIDS = ["C97F2F12"];
-
 let unknownLog = [];
 
 export default function handler(req, res) {
+  res.setHeader("Cache-Control", "no-store");
+
   if (req.method !== "POST") {
     return res.status(405).json({ granted: false, message: "Method tidak diizinkan" });
   }
@@ -14,11 +15,12 @@ export default function handler(req, res) {
   const cleanUid = String(uid).replace(/[^0-9A-Fa-f]/g, "").toUpperCase();
   const isAllowed = ALLOWED_UIDS.includes(cleanUid);
 
-  // Jika tidak terdaftar → catat otomatis ke unknown
-  if (!isAllowed) {
-    if (!unknownLog.find(c => c.uid === cleanUid)) {
-      unknownLog.push({ uid: cleanUid, detectedAt: new Date().toISOString(), source: source || "web" });
-    }
+  if (!isAllowed && !unknownLog.find(c => c.uid === cleanUid)) {
+    unknownLog.push({
+      uid: cleanUid,
+      detectedAt: new Date().toISOString(),
+      source: source || "web"
+    });
   }
 
   return res.status(200).json({
