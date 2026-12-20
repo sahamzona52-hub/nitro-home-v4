@@ -187,28 +187,6 @@ body:before{
 }
 .pattern-result:empty{display:none}
 
-/* === ABOUT UID BRUTE SMARTER (TAMBAHAN DARI FIRMWARE FLIPPER) === */
-.about-box{
-  display:flex;align-items:center;gap:16px;padding:14px;border-radius:16px;
-  background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.1);
-}
-.about-screen{
-  position:relative;flex:0 0 160px;width:160px;height:80px;border-radius:10px;overflow:hidden;
-  background:#000;border:1px solid rgba(255,255,255,.15);
-  box-shadow:inset 0 0 20px rgba(0,0,0,.8);
-}
-.about-screen canvas{width:100%;height:100%;display:block}
-.about-info{flex:1;min-width:0;font-size:13px;color:#b0b8c8;line-height:1.5}
-.about-info p{margin:0 0 4px}
-.about-info b{color:#fff;font-size:14px}
-.about-url{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;color:#7ff0b5;word-break:break-all}
-.about-ver{font-size:11px;color:#8f97a8}
-.about-badge{
-  display:inline-block;margin-top:6px;padding:3px 8px;border-radius:999px;font-size:10px;
-  background:rgba(255,38,56,.15);border:1px solid rgba(255,38,56,.4);color:#ff9aa3;
-  font-family:"JetBrains Mono",ui-monospace,monospace;
-}
-
 @media(max-width:600px){
   .app{padding:22px 18px 22px}
   .topbar{margin:3px 2px 30px}
@@ -239,8 +217,6 @@ body:before{
   .lists{grid-template-columns:1fr}
   .pattern-row{flex-direction:column}
   .pattern-row button{padding:12px}
-  .about-box{flex-direction:column;align-items:stretch}
-  .about-screen{flex:0 0 auto;width:100%;height:110px}
 }
 @media(max-width:360px){
   .app{padding-left:12px;padding-right:12px}.brand-name{font-size:25px}.brand-sub{font-size:12px}
@@ -364,18 +340,16 @@ body:after{
     <pre id="patternResult" class="pattern-result"></pre>
   </section>
 
-  <!-- ABOUT UID BRUTE SMARTER (TAMBAHAN) -->
+  <!-- DATA LENGKAP PERANGKAT (BARU) -->
   <section class="panel">
-    <h3 class="panel-title">About UID Brute Smarter <small>Flipper Zero Scene</small></h3>
-    <div class="about-box">
-      <div class="about-screen"><canvas id="aboutCanvas" width="128" height="64"></canvas></div>
-      <div class="about-info">
-        <p><b>UID Brute Smarter</b></p>
-        <p class="about-url">github.com/fbettag/<br>uid_brute_smarter</p>
-        <p class="about-ver" id="aboutVer">v1.0 • APP_VERSION_STR</p>
-        <span class="about-badge">● LIVE ANIMATION</span>
-      </div>
-    </div>
+    <h3 class="panel-title">Data Lengkap Perangkat <small>Metadata Akurat</small></h3>
+    <pre id="deviceMeta" class="pattern-result">Memuat data perangkat...</pre>
+  </section>
+
+  <!-- DATA LENGKAP KARTU TERAKHIR (BARU) -->
+  <section class="panel">
+    <h3 class="panel-title">Data Lengkap Kartu Terakhir <small>Full Payload</small></h3>
+    <pre id="cardMeta" class="pattern-result">Belum ada kartu dipindai.</pre>
   </section>
 
   <footer class="features">
@@ -406,6 +380,8 @@ const unknownList  = document.getElementById("unknownList");
 const patternInput = document.getElementById("patternInput");
 const patternBtn   = document.getElementById("patternBtn");
 const patternResult= document.getElementById("patternResult");
+const deviceMeta   = document.getElementById("deviceMeta");
+const cardMeta     = document.getElementById("cardMeta");
 
 /* ===== PESAN ===== */
 function showMessage(html, type = "info") {
@@ -446,33 +422,95 @@ function setState(state) {
   }
 }
 
-/* ===== API ===== */
+/* ===== HELPER: INFO PERANGKAT/BROWSER LENGKAP ===== */
+function getClientMeta(source = "hp_nfc") {
+  const ua = navigator.userAgent || "unknown";
+  const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection || null;
+  return {
+    source,
+    userAgent: ua,
+    platform: navigator.platform || "unknown",
+    language: navigator.language || "unknown",
+    online: navigator.onLine,
+    connectionType: conn ? (conn.effectiveType || conn.type || "unknown") : "unknown",
+    downlinkMbps: conn && conn.downlink ? conn.downlink : null,
+    rttMs: conn && conn.rtt ? conn.rtt : null,
+    screen: `${screen.width}x${screen.height}`,
+    dpr: window.devicePixelRatio || 1,
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "unknown",
+    timestamp: new Date().toISOString()
+  };
+}
+
+/* ===== API: VERIFY (LENGKAP) ===== */
 async function verifyCard(uid, source) {
+  const clientMeta = getClientMeta(source);
   try {
     const res = await fetch("/api/verify", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ uid, source })
+      body: JSON.stringify({ uid, source, meta: clientMeta })
     });
-    return await res.json();
+    const text = await res.text();
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      return {
+        granted: false,
+        uid,
+        source,
+        message: `Server error (${res.status}): bukan JSON`,
+        raw: text.slice(0, 200),
+        meta: clientMeta,
+        httpStatus: res.status
+      };
+    }
+    // Gabungkan metadata server + client
+    return {
+      ...data,
+      uid: data.uid || uid,
+      source: data.source || source,
+      httpStatus: res.status,
+      meta: { ...clientMeta, ...(data.meta || {}) }
+    };
   } catch (e) {
-    return { granted: false, message: "Gagal konek ke server" };
+    return {
+      granted: false,
+      uid,
+      source,
+      message: "Gagal konek ke server: " + e.message,
+      meta: clientMeta
+    };
   }
 }
 
+/* ===== API: REFRESH LISTS (LENGKAP) ===== */
 async function refreshLists() {
   try {
     const res = await fetch("/api/cards");
-    const data = await res.json();
+    const text = await res.text();
+    let data;
+    try { data = JSON.parse(text); } catch { return; }
+
     const reg = data.registered || [];
     const unk = data.unknown || [];
     regCount.textContent = reg.length;
     unknownCount.textContent = unk.length;
+
     registeredList.innerHTML = reg.length
-      ? reg.map(c => `<li>• ${c.uid}</li>`).join("")
+      ? reg.map(c => {
+          const name = c.name ? ` (${c.name})` : "";
+          const time = c.addedAt ? ` · ${new Date(c.addedAt).toLocaleString()}` : "";
+          return `<li>• ${c.uid}${name}${time}</li>`;
+        }).join("")
       : `<li class="empty">Kosong</li>`;
+
     unknownList.innerHTML = unk.length
-      ? unk.map(c => `<li>• ${c.uid}</li>`).join("")
+      ? unk.map(c => {
+          const time = c.detectedAt ? ` · ${new Date(c.detectedAt).toLocaleString()}` : "";
+          return `<li>• ${c.uid}${time}</li>`;
+        }).join("")
       : `<li class="empty">Kosong</li>`;
   } catch (e) {}
 }
@@ -493,9 +531,36 @@ async function startScan() {
     scanHint.textContent = "Dekatkan kartu atau tag NFC ke belakang HP";
     showMessage("Pemindaian aktif. Dekatkan kartu atau tag NFC ke ponsel.", "info");
 
-    ndef.onreading = async ({ serialNumber }) => {
+    ndef.onreading = async ({ serialNumber, message }) => {
       const uid = serialNumber.replace(/:/g, "").toUpperCase();
       const data = await verifyCard(uid, "hp_nfc");
+
+      // Tampilkan payload lengkap kartu terakhir
+      const ndefRecords = [];
+      if (message && message.records) {
+        for (const r of message.records) {
+          ndefRecords.push({
+            recordType: r.recordType,
+            mediaType: r.mediaType || null,
+            id: r.id || null,
+            encoding: r.encoding || null,
+            lang: r.lang || null,
+            dataLength: r.data ? r.data.byteLength : 0
+          });
+        }
+      }
+
+      cardMeta.textContent = JSON.stringify({
+        uid,
+        granted: data.granted,
+        category: data.category || (data.granted ? "registered" : "unknown"),
+        message: data.message,
+        source: data.source,
+        httpStatus: data.httpStatus || 200,
+        timestamp: data.timestamp || new Date().toISOString(),
+        ndefRecords,
+        meta: data.meta
+      }, null, 2);
 
       if (data.granted) {
         setState("granted");
@@ -508,7 +573,7 @@ async function startScan() {
         await fetch("/api/cards", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ uid, action: "add_unknown" })
+          body: JSON.stringify({ uid, action: "add_unknown", meta: data.meta })
         });
       }
 
@@ -534,25 +599,44 @@ async function startScan() {
 
 /* ===== REMOTE OPEN ===== */
 async function remoteOpen() {
+  const clientMeta = getClientMeta("hp_remote");
   try {
     const res = await fetch("/api/device", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "open", source: "hp_remote", network: "4g" })
+      body: JSON.stringify({
+        action: "open",
+        source: "hp_remote",
+        network: clientMeta.connectionType || "4g",
+        meta: clientMeta
+      })
     });
-    const data = await res.json();
-    showMessage(`<b>Remote:</b> ${data.message || "Perintah dikirim"}`, "info");
+    const text = await res.text();
+    let data;
+    try { data = JSON.parse(text); } catch { data = { message: "Perintah dikirim" }; }
+
+    showMessage(`<b>Remote:</b> ${data.message || "Perintah dikirim"}<br><b>Time:</b> ${data.timestamp || new Date().toISOString()}`, "info");
     if (navigator.vibrate) navigator.vibrate(150);
+
+    // Tampilkan metadata remote
+    cardMeta.textContent = JSON.stringify({
+      action: "remote_open",
+      response: data,
+      clientMeta
+    }, null, 2);
   } catch (err) {
     showMessage("Gagal mengirim: " + err.message, "error");
   }
 }
 
-/* ===== POLL STATUS PINTU ===== */
+/* ===== POLL STATUS PINTU + DATA LENGKAP PERANGKAT ===== */
 async function pollStatus() {
   try {
     const res = await fetch("/api/device");
-    const data = await res.json();
+    const text = await res.text();
+    let data;
+    try { data = JSON.parse(text); } catch { return; }
+
     if (data.online) {
       doorStatus.textContent = data.doorOpen ? "TERBUKA" : "TERTUTUP";
       doorStatus.className = data.doorOpen ? "green" : "gray";
@@ -560,10 +644,25 @@ async function pollStatus() {
       doorStatus.textContent = "OFFLINE";
       doorStatus.className = "gray";
     }
-  } catch (e) {}
+
+    // Tampilkan metadata perangkat lengkap
+    deviceMeta.textContent = JSON.stringify({
+      online: data.online,
+      doorOpen: data.doorOpen,
+      lastSeen: data.lastSeen,
+      lastUid: data.lastUid,
+      lastAction: data.lastAction,
+      source: data.source,
+      network: data.network,
+      unknownCount: data.unknownCount,
+      serverTime: new Date().toISOString()
+    }, null, 2);
+  } catch (e) {
+    deviceMeta.textContent = "Gagal mengambil metadata perangkat: " + e.message;
+  }
 }
 
-/* ===== PATTERN ENGINE ===== */
+/* ===== PATTERN ENGINE (LENGKAP) ===== */
 async function analyzePattern() {
   const raw = patternInput.value.trim();
   if (!raw) {
@@ -577,118 +676,32 @@ async function analyzePattern() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ uids, count: 16 })
     });
-    const data = await res.json();
-    patternResult.textContent = JSON.stringify(data, null, 2);
+    const text = await res.text();
+    let data;
+    try { data = JSON.parse(text); } catch {
+      patternResult.textContent = `Server error (${res.status}): ${text.slice(0, 200)}`;
+      return;
+    }
+    if (!res.ok) {
+      patternResult.textContent = `Gagal (${res.status}): ${data.error || JSON.stringify(data)}`;
+      return;
+    }
+    // Tampilkan SEMUA field dari pattern engine
+    patternResult.textContent =
+      `engine     : ${data.engine}\n` +
+      `type       : ${data.type}\n` +
+      `name       : ${data.name}\n` +
+      `start_uid  : ${data.start_uid}\n` +
+      `end_uid    : ${data.end_uid}\n` +
+      `step       : ${data.step}\n` +
+      `bitmask    : ${data.bitmask ?? "-"}\n` +
+      `range_size : ${data.range_size}\n` +
+      `samples    : ${(data.samples || []).join(", ")}\n` +
+      `range      : ${(data.range || []).join(", ")}`;
   } catch (e) {
     patternResult.textContent = "Gagal menganalisis: " + e.message;
   }
 }
-
-/* ===== ABOUT SCENE — PORT LANGSUNG DARI uid_brute_smarter_scene_about.c ===== */
-(function initAboutScene() {
-  const canvas = document.getElementById("aboutCanvas");
-  if (!canvas) return;
-  const ctx = canvas.getContext("2d");
-  const W = 128, H = 64;
-
-  // 12 frame border ASCII dari firmware
-  const border_frames = [
-    ["*                 *","                   ","                   ","                   ","*                 *"],
-    [" *               * ","                   ","                   ","                   "," *               * "],
-    [" *---------------* ","                   ","                   ","                   "," *---------------* "],
-    [" *---------------* "," |               | "," |               | "," |               | "," *---------------* "],
-    [" +===============+ "," |               | "," |               | "," |               | "," +===============+ "],
-    [" #===============# "," |               | "," |               | "," |               | "," #===============# "],
-    ["  .=============.  ","  |             |  ","  |             |  ","  |             |  ","  .=============.  "],
-    ["> .=============. <","  |             |  ","  |             |  ","  |             |  ","> .=============. <"],
-    [" >.===========.<  "," ||           ||  "," ||           ||  "," ||           ||  "," >.===========.<  "],
-    ["~~~~~~~~~~~~~~~~~~"," |              | "," |              | "," |              | ","~~~~~~~~~~~~~~~~~~"],
-    ["  *-----------*   ","  |           |   ","  |           |   ","  |           |   ","  *-----------*   "],
-    [" *             *  ","                  ","                  ","                  "," *             *  "]
-  ];
-
-  const MAX_PARTICLES = 8;
-  const particles = Array.from({length: MAX_PARTICLES}, () => ({
-    x:0, y:0, vx:0, vy:0, life:0
-  }));
-  let frame = 0, spawnCounter = 0;
-
-  function tick() {
-    frame = (frame + 1) % border_frames.length;
-
-    for (let i = 0; i < MAX_PARTICLES; i++) {
-      const p = particles[i];
-      if (p.life > 0) {
-        p.x += p.vx; p.y += p.vy; p.life--;
-        if (p.x < 0 || p.x > W-1) p.vx = -p.vx;
-        if (p.y < 0 || p.y > H-1) p.vy = -p.vy;
-      }
-    }
-    spawnCounter++;
-    if (spawnCounter >= 3) {
-      spawnCounter = 0;
-      for (let i = 0; i < MAX_PARTICLES; i++) {
-        if (particles[i].life === 0) {
-          const corner = Math.floor(Math.random() * 4);
-          particles[i].x = (corner & 1) ? 120 : 8;
-          particles[i].y = (corner & 2) ? 55 : 15;
-          particles[i].vx = (Math.random() * 2 - 1);
-          particles[i].vy = (Math.random() * 2 - 1);
-          particles[i].life = 20 + Math.floor(Math.random() * 20);
-          break;
-        }
-      }
-    }
-
-    draw();
-  }
-
-  function draw() {
-    // Background (canvas 128x64, skala 1:1 seperti Flipper)
-    ctx.fillStyle = "#000";
-    ctx.fillRect(0, 0, W, H);
-
-    // Partikel
-    for (const p of particles) {
-      if (p.life > 0) {
-        ctx.fillStyle = "#fff";
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.life > 10 ? 2 : 1, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-
-    // Judul
-    ctx.fillStyle = "#fff";
-    ctx.font = "bold 8px monospace";
-    ctx.textAlign = "center";
-    ctx.fillText("UID Brute Smarter", W/2, 8);
-
-    // 5 baris border frame
-    ctx.font = "7px monospace";
-    ctx.textAlign = "left";
-    const lines = border_frames[frame];
-    for (let i = 0; i < 5; i++) {
-      ctx.fillText(lines[i], 5, 18 + i * 10);
-    }
-
-    // Kotak putih di tengah (sama seperti di C)
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(18, 28, 92, 26);
-
-    // Teks URL + versi di dalam kotak putih
-    ctx.fillStyle = "#000";
-    ctx.font = "6px monospace";
-    ctx.textAlign = "center";
-    ctx.fillText("github.com/BYANDREW/", W/2, 38);
-    ctx.fillText("uid_brute_smarter", W/2, 46);
-    ctx.font = "bold 6px monospace";
-    ctx.fillText("v1.0", W/2, 53);
-  }
-
-  draw();
-  setInterval(tick, 200); // ANIMATION_SPEED_MS = 200
-})();
 
 /* ===== EVENT & LOOP ===== */
 scanBtn.addEventListener("click", startScan);
