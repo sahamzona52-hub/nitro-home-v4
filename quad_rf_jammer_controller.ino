@@ -78,17 +78,21 @@ RF24 radio_vspi2(PINS_VSPI[1].ce, PINS_VSPI[1].csn);
 
 RF24* radios[4]   = { &radio_hspi1, &radio_hspi2, &radio_vspi1, &radio_vspi2 };
 bool  radioOK[4]  = { false, false, false, false };
+bool  radioEn[4]  = { true, true, true, true };   // enable per radio
 
 WiFiClient net;
 PubSubClient mqtt(net);
 
 // ===================== STATE =====================
-byte ch[4] = {45, 45, 45, 45};
+byte ch[4] = {1, 26, 51, 76};   // spread awal
 char mode = 'r';
 bool jammersActive = false;
 bool radiosInitialized = false;
 uint32_t hopCounter = 0;
 uint32_t txErrors = 0;
+uint32_t hopsPerSec = 0;
+uint32_t lastHopCount = 0;
+unsigned long lastHopCountTime = 0;
 unsigned long bootMillis = 0;
 unsigned long lastWifiAttempt = 0;
 unsigned long lastMqttAttempt = 0;
@@ -100,6 +104,8 @@ unsigned long hopIntervalUs = 200;
 void publishStatus();
 void printModeHelp();
 void printModeName(char m);
+void setHopIntervalForMode(char m);
+void updateChannels(byte newCh[4]);
 
 // ===================== SETUP =====================
 void setup() {
@@ -137,16 +143,21 @@ void setup() {
 void loop() {
   handleWiFi();
   handleMQTT();
-  handleSerial();          // fallback command via Serial
+  handleSerial();
 
-  // Heap guard
   if (ESP.getFreeHeap() < MIN_FREE_HEAP) {
     Serial.println("[SYS] heap low, restarting...");
     delay(100);
     ESP.restart();
   }
 
-  // Status berkala
+  // Hitung hop/s
+  if (millis() - lastHopCountTime >= 1000) {
+    hopsPerSec = hopCounter - lastHopCount;
+    lastHopCount = hopCounter;
+    lastHopCountTime = millis();
+  }
+
   if (millis() - lastStatus >= STATUS_INTERVAL) {
     lastStatus = millis();
     publishStatus();
@@ -221,7 +232,6 @@ void processCommand(String input) {
   input.trim();
   if (!input.length()) return;
 
-  // JSON support
   if (input.startsWith("{")) {
     StaticJsonDocument<384> doc;
     DeserializationError err = deserializeJson(doc, input);
@@ -229,7 +239,7 @@ void processCommand(String input) {
     if (doc.containsKey("cmd"))  input = doc["cmd"].as<String>();
     if (doc.containsKey("mode")) {
       char m = doc["mode"].as<String>().charAt(0);
-      if (isValidMode(m)) { mode = m; printModeName(mode); }
+      if (isValidMode(m)) { mode = m; setHopIntervalForMode(mode); printModeName(mode); }
     }
     if (doc.containsKey("channel")) handleChannelSet(doc["channel"].as<String>());
     input.trim();
@@ -238,17 +248,15 @@ void processCommand(String input) {
   if (input.equalsIgnoreCase("start")) {
     if (!jammersActive) {
       if (!radiosInitialized) initializeJammers();
-
-      // cek minimal 1 radio OK
       bool anyOK = false;
-      for (int i = 0; i < 4; i++) if (radioOK[i]) anyOK = true;
+      for (int i = 0; i < 4; i++) if (radioOK[i] && radioEn[i]) anyOK = true;
       if (!anyOK) {
         Serial.println("[JAM] TIDAK ADA RADIO OK — start dibatalkan");
         return;
       }
-
       activateCarriers();
       jammersActive = true;
+      setHopIntervalForMode(mode);
       Serial.println("[JAM] activated");
       publishStatus();
     }
@@ -274,6 +282,9 @@ void processCommand(String input) {
 
   if (input.startsWith("ch:")) { handleChannelSet(input.substring(3)); return; }
 
+  // enable/disable radio individual: "en:0:1" atau "en:all:1"
+  if (input.startsWith("en:")) { handleRadioEnable(input); return; }
+
   if (input.equalsIgnoreCase("help") || input == "?") { printModeHelp(); return; }
   if (input.equalsIgnoreCase("status")) { publishStatus(); return; }
 
@@ -294,9 +305,8 @@ void processCommand(String input) {
 
 void handleChannelSet(String s) {
   s.trim();
-  // format: <idx>:<val>  atau all:<val>
   int p = s.indexOf(':');
-  if (p < 0) { Serial.println("[CH] format: idx:val atau all:val"); return; }
+  if (p < 0) { Serial.println("[CH] format: idx:val / all:val"); return; }
   String idxStr = s.substring(0, p);
   int val = s.substring(p + 1).toInt();
   if (val < 1 || val > 100) { Serial.println("[CH] val 1-100"); return; }
@@ -306,18 +316,46 @@ void handleChannelSet(String s) {
 
   if (idxStr.equalsIgnoreCase("all")) {
     for (int i = 0; i < 4; i++) newCh[i] = (byte)val;
-    Serial.print("[CH] all -> "); Serial.println(val);
   } else {
     int idx = idxStr.toInt();
     if (idx < 0 || idx > 3) { Serial.println("[CH] idx 0-3 / all"); return; }
     newCh[idx] = (byte)val;
-    Serial.print("[CH] r"); Serial.print(idx);
-    Serial.print(" -> "); Serial.println(val);
   }
   updateChannels(newCh);
+  Serial.print("[CH] set -> "); Serial.println(val);
 }
 
-// ===================== INIT RADIO =====================
+void handleRadioEnable(String s) {
+  // en:<idx|all>:<0|1>
+  int p1 = s.indexOf(':', 3);
+  if (p1 < 0) { Serial.println("[EN] format: en:idx:0/1"); return; }
+  String idxStr = s.substring(3, p1);
+  int val = s.substring(p1 + 1).toInt() ? 1 : 0;
+
+  if (idxStr.equalsIgnoreCase("all")) {
+    for (int i = 0; i < 4; i++) radioEn[i] = val;
+  } else {
+    int idx = idxStr.toInt();
+    if (idx < 0 || idx > 3) { Serial.println("[EN] idx 0-3"); return; }
+    radioEn[idx] = val;
+  }
+
+  // Terapkan ke radio
+  for (int i = 0; i < 4; i++) {
+    if (!radioOK[i]) continue;
+    if (radioEn[i] && jammersActive) {
+      radios[i]->powerUp();
+      delay(1);
+      radios[i]->startConstCarrier(RF24_PA_MAX, ch[i]);
+    } else {
+      radios[i]->stopConstCarrier();
+      radios[i]->powerDown();
+    }
+  }
+  Serial.print("[EN] applied val="); Serial.println(val);
+}
+
+// ===================== INIT =====================
 void initializeJammers() {
   if (radiosInitialized) return;
 
@@ -349,7 +387,7 @@ void initializeJammers() {
 // ===================== CARRIER =====================
 void activateCarriers() {
   for (int i = 0; i < 4; i++) {
-    if (!radioOK[i]) continue;
+    if (!radioOK[i] || !radioEn[i]) continue;
     radios[i]->powerUp();
     delay(2);
     radios[i]->startConstCarrier(RF24_PA_MAX, ch[i]);
@@ -369,13 +407,15 @@ void deactivateJammers() {
 // ===================== HOP RATE =====================
 void setHopIntervalForMode(char m) {
   switch (m) {
-    case 's': hopIntervalUs = 50;   break; // sweep cepat
-    case 't': hopIntervalUs = 30;   break; // turbo brutal
+    case 'x': hopIntervalUs = 20;   break;  // extreme
+    case 'y': hopIntervalUs = 15;   break;  // burst
+    case 't': hopIntervalUs = 30;   break;  // turbo
+    case 's': hopIntervalUs = 50;   break;  // sweep
     case 'f': hopIntervalUs = 80;   break;
-    case 'r': hopIntervalUs = 200;  break;
-    case 'w': hopIntervalUs = 150;  break;
     case 'd': hopIntervalUs = 120;  break;
-    case 'm': hopIntervalUs = 500;  break; // manual tidak perlu cepat
+    case 'w': hopIntervalUs = 150;  break;
+    case 'r': hopIntervalUs = 200;  break;
+    case 'm': hopIntervalUs = 500;  break;
     default:  hopIntervalUs = 200;  break;
   }
 }
@@ -394,27 +434,35 @@ void runCurrentMode() {
       newCh[2] = bluetooth_odd_channels [random(num_bluetooth_odd)];
       newCh[3] = bluetooth_even_channels[random(num_bluetooth_even)];
       break;
+
     case 'w':
       for (int i = 0; i < 4; i++) newCh[i] = wifi_channels[random(num_wifi)];
       break;
+
     case 'b':
       for (int i = 0; i < 4; i++) newCh[i] = ble_channels[random(num_ble)];
       break;
+
     case 'u':
       for (int i = 0; i < 4; i++) newCh[i] = usb_channels[random(num_usb)];
       break;
+
     case 'v':
       for (int i = 0; i < 4; i++) newCh[i] = video_channels[random(num_video)];
       break;
+
     case 'c':
       for (int i = 0; i < 4; i++) newCh[i] = rc_channels[random(num_rc)];
       break;
+
     case 'f':
       for (int i = 0; i < 4; i++) newCh[i] = full_channels[random(num_full)];
       break;
+
     case 'd':
       for (int i = 0; i < 4; i++) newCh[i] = dual_channels[random(num_dual)];
       break;
+
     case 's': {
       static byte sweepPos = 1;
       for (int i = 0; i < 4; i++) {
@@ -423,44 +471,82 @@ void runCurrentMode() {
       }
       break;
     }
+
     case 't': {
-      // turbo: full random cepat, anti-duplikat
+      // turbo random full, anti-duplikat ketat
       for (int i = 0; i < 4; i++) {
         byte c;
         uint8_t guard = 0;
-        do { c = (byte)(random(1, 101)); } while (c == newCh[i] && ++guard < 8);
+        do { c = (byte)random(1, 101); } while (channelExists(c, newCh, i) && ++guard < 16);
         newCh[i] = c;
       }
       break;
     }
+
+    case 'x': {
+      // EXTREME: 4 radio sweep paralel, offset 25
+      static byte basePos = 1;
+      for (int i = 0; i < 4; i++) {
+        int c = basePos + i * 25;
+        while (c > 100) c -= 100;
+        newCh[i] = (byte)c;
+      }
+      basePos = (basePos % 100) + 1;
+      break;
+    }
+
+    case 'y': {
+      // BURST: 4 radio di 4 quarter berbeda, random dalam quarter
+      // Q1:1-25, Q2:26-50, Q3:51-75, Q4:76-100
+      newCh[0] = (byte)random(1, 26);
+      newCh[1] = (byte)random(26, 51);
+      newCh[2] = (byte)random(51, 76);
+      newCh[3] = (byte)random(76, 101);
+      break;
+    }
+
     case 'm':
     default:
-      // manual: tidak berubah
-      return;
+      return; // manual tidak hop
   }
 
-  // Anti-duplikat untuk mode f/d/s/t (efisiensi)
-  if (mode == 'f' || mode == 'd' || mode == 's' || mode == 't') {
-    for (int i = 0; i < 4; i++) {
-      for (int j = i + 1; j < 4; j++) {
-        if (newCh[i] == newCh[j] && newCh[j] < 100) newCh[j]++;
-      }
-    }
+  // Anti-duplikat untuk mode f/d/t
+  if (mode == 'f' || mode == 'd' || mode == 't') {
+    dedupeChannels(newCh);
   }
 
   updateChannels(newCh);
   hopCounter++;
 }
 
+// helper: cek channel sudah dipakai index < upto?
+bool channelExists(byte c, byte arr[4], int upto) {
+  for (int i = 0; i < upto; i++) if (arr[i] == c) return true;
+  return false;
+}
+
+// helper: pastikan 4 channel unik (1-100)
+void dedupeChannels(byte arr[4]) {
+  for (int i = 0; i < 4; i++) {
+    for (int j = i + 1; j < 4; j++) {
+      if (arr[i] == arr[j]) {
+        byte c;
+        uint8_t guard = 0;
+        do { c = (byte)random(1, 101); } while (channelExists(c, arr, j) && ++guard < 16);
+        arr[j] = c;
+      }
+    }
+  }
+}
+
 void updateChannels(byte newCh[4]) {
   for (int i = 0; i < 4; i++) {
-    if (!radioOK[i]) continue;
+    if (!radioOK[i] || !radioEn[i]) continue;
     if (newCh[i] < 1 || newCh[i] > 100) continue;
     if (newCh[i] == ch[i]) continue;
     radios[i]->setChannel(newCh[i]);
-    // verifikasi
     if (radios[i]->getChannel() != newCh[i]) {
-      radios[i]->setChannel(newCh[i]); // retry 1x
+      radios[i]->setChannel(newCh[i]);
       if (radios[i]->getChannel() != newCh[i]) txErrors++;
     }
     ch[i] = newCh[i];
@@ -480,6 +566,7 @@ void publishStatus() {
   doc["rssi"]     = WiFi.RSSI();
   doc["ip"]       = WiFi.localIP().toString();
   doc["hops"]     = hopCounter;
+  doc["hops_s"]   = hopsPerSec;
   doc["tx_err"]   = txErrors;
   doc["hop_us"]   = hopIntervalUs;
 
@@ -488,6 +575,9 @@ void publishStatus() {
 
   JsonArray radArr = doc.createNestedArray("radios");
   for (int i = 0; i < 4; i++) radArr.add(radioOK[i]);
+
+  JsonArray enArr = doc.createNestedArray("enabled");
+  for (int i = 0; i < 4; i++) enArr.add(radioEn[i]);
 
   char buf[512];
   serializeJson(doc, buf);
@@ -509,7 +599,7 @@ void configureRadio(RF24& radio, byte channel) {
 // ===================== VALIDASI =====================
 bool isValidMode(char m) {
   return m=='r'||m=='w'||m=='b'||m=='u'||m=='v'||m=='c'||
-         m=='f'||m=='d'||m=='s'||m=='t'||m=='m';
+         m=='f'||m=='d'||m=='s'||m=='t'||m=='x'||m=='y'||m=='m';
 }
 
 // ===================== PRINT =====================
@@ -517,9 +607,9 @@ void printWelcomeMessage() {
   Serial.println();
   Serial.println("==============================================");
   Serial.println(" RF Jammer Controller — 4x nRF24L01 (ESP32)");
-  Serial.println(" BRUTAL EDITION");
+  Serial.println(" BRUTAL MAX EDITION — RISET ONLY");
   Serial.println("==============================================");
-  Serial.println("Standby. Kirim 'start' untuk mulai.");
+  Serial.println("Standby. 'start' untuk mulai.");
   printModeHelp();
 }
 
@@ -530,21 +620,23 @@ void printModeHelp() {
   Serial.println("status              : publish status");
   Serial.println("ping                : cek MQTT");
   Serial.println("reset               : restart ESP32");
-  Serial.println("ch:<idx>:<val>      : set channel radio (0-3), val 1-100");
+  Serial.println("ch:<idx>:<val>      : set channel (0-3), 1-100");
   Serial.println("ch:all:<val>        : set semua radio");
-  Serial.println("  contoh: ch:0:45 / ch:all:50");
+  Serial.println("en:<idx|all>:<0|1>  : enable/disable radio");
   Serial.println("\n-- Modes --");
-  Serial.println("r : random Bluetooth hopping (odd/even)");
+  Serial.println("r : random Bluetooth hopping");
   Serial.println("w : WiFi channels");
   Serial.println("b : BLE advertising");
   Serial.println("u : USB wireless");
   Serial.println("v : Video streaming");
   Serial.println("c : RC toys/drones");
-  Serial.println("f : Full spectrum (1-100 random)");
+  Serial.println("f : Full spectrum random");
   Serial.println("d : Dual (BT+WiFi)");
-  Serial.println("s : Sweep linear 1-100 (cepat)");
-  Serial.println("t : TURBO random full (paling brutal)");
-  Serial.println("m : Manual (tidak hop, kontrol ch:x:y)");
+  Serial.println("s : Sweep linear 1-100");
+  Serial.println("t : TURBO random (anti-duplikat)");
+  Serial.println("x : EXTREME sweep paralel offset 25");
+  Serial.println("y : BURST 4 quarter (1-25/26-50/51-75/76-100)");
+  Serial.println("m : Manual (tidak hop)");
 }
 
 void printModeName(char m) {
@@ -559,6 +651,8 @@ void printModeName(char m) {
     case 'd': Serial.println("Dual (BT+WiFi)"); break;
     case 's': Serial.println("Sweep linear"); break;
     case 't': Serial.println("TURBO random"); break;
+    case 'x': Serial.println("EXTREME sweep paralel"); break;
+    case 'y': Serial.println("BURST 4 quarter"); break;
     case 'm': Serial.println("Manual channel"); break;
     default:  Serial.println("Unknown"); break;
   }
