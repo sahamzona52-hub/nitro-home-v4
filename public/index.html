@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#08080d">
-<title>NITRO — Home Access v12.0</title>
+<title>NITRO — Home Access v12.1</title>
 <style>
 :root{
   --bg:#07080d;--surface:#11121b;--surface2:#0c0d14;--red:#ff2638;
@@ -30,6 +30,8 @@ body:before{
   mask-image:linear-gradient(to bottom,#000,transparent 78%);
 }
 .app{position:relative;z-index:1;width:min(100%,820px);margin:auto;padding:28px 30px 26px}
+
+/* === TOPBAR === */
 .topbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:4px 8px 40px}
 .brand{display:flex;align-items:center;gap:17px;min-width:0}
 .logo{
@@ -44,6 +46,8 @@ body:before{
 .head-right{display:flex;align-items:center;gap:12px}
 .version{padding:11px 17px;border:1px solid var(--stroke);border-radius:30px;color:#c5cad4;background:rgba(255,255,255,.035);font-size:17px}
 .icon-btn{width:56px;height:56px;border:1px solid var(--stroke);border-radius:17px;color:#fff;background:#11131c;font-size:27px;cursor:pointer}
+
+/* === HERO === */
 .hero{
   position:relative;overflow:hidden;min-height:160px;padding:28px 32px;border:1px solid rgba(255,48,68,.55);border-radius:29px;
   display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:27px;
@@ -67,6 +71,8 @@ body:before{
   animation:nfcPulse 2.3s ease-in-out infinite;
 }
 .nfc-symbol:after{content:"";position:absolute;inset:-7px;border:1px solid rgba(255,40,60,.24);border-radius:50%;animation:ringExpand 2.3s ease-out infinite}
+
+/* === SCANNER === */
 .scanner{
   min-height:650px;padding:48px 26px 34px;border-radius:30px;position:relative;overflow:hidden;text-align:center;
   border:1px solid rgba(255,255,255,.18);
@@ -99,6 +105,8 @@ body:before{
 .scanner h3{position:relative;margin:0 0 15px;font-size:clamp(24px,4.5vw,36px);font-weight:800;letter-spacing:-.025em}
 .scanner h3 .red{color:#ff3548}
 .scan-hint{position:relative;margin:0 auto;max-width:500px;color:#aab1c1;font-size:clamp(16px,2.8vw,22px);line-height:1.55}
+
+/* === ACTIONS === */
 .actions{display:grid;gap:20px;margin:28px 10px 24px}
 .action{
   width:100%;min-height:110px;border:1px solid rgba(255,255,255,.13);border-radius:25px;color:white;
@@ -116,6 +124,8 @@ body:before{
   background:linear-gradient(90deg,transparent,rgba(255,255,255,.19),transparent);
   transform:skewX(-22deg);animation:buttonShine 5.5s ease-in-out infinite;
 }
+
+/* === STATUS === */
 .status{
   display:flex;align-items:center;gap:24px;min-height:132px;padding:22px 34px;border-radius:27px;
   border:1px solid rgba(255,255,255,.12);background:linear-gradient(110deg,#111720,#0d1018);
@@ -133,6 +143,8 @@ body:before{
 .message.info{background:rgba(0,120,255,.12);border:1px solid rgba(0,140,255,.35);color:#b8dcff}
 .message.error{background:rgba(255,30,50,.12);border:1px solid rgba(255,40,60,.45);color:#ffc0c6}
 .message.success{background:rgba(20,220,115,.1);border:1px solid rgba(20,220,115,.35);color:#a5f5c9}
+
+/* === FEATURES === */
 .features{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:28px;padding:27px 12px 18px;border-top:1px solid rgba(255,255,255,.1)}
 .feature{display:flex;align-items:center;justify-content:center;gap:13px;color:#b6bdcc;font-size:17px;line-height:1.35}
 .feature+.feature{border-left:1px solid rgba(255,255,255,.15)}
@@ -141,7 +153,7 @@ body:before{
 .feature:nth-child(3) b{animation-delay:.7s}
 .bottom-glow{height:4px;margin:10px -30px -26px;background:linear-gradient(90deg,transparent,#ff1b35 10%,#ff1b35 90%,transparent);box-shadow:0 0 18px #ff1b35}
 
-/* === KARTU & STATISTIK === */
+/* === PANEL & STATISTIK === */
 .panel{
   margin-top:26px;padding:22px 24px;border-radius:24px;
   border:1px solid rgba(255,255,255,.12);
@@ -186,6 +198,12 @@ body:before{
 .rf-signal-bar i:nth-child(3){height:34px}.rf-signal-bar i:nth-child(4){height:44px}
 .rf-signal-bar i:nth-child(5){height:54px}
 
+/* === MODE BUTTONS JAMMER === */
+.mode-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+.mode-btn{padding:12px 6px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:#cbd2e1;font-size:12px;font-weight:700;cursor:pointer;transition:.15s}
+.mode-btn:hover{background:rgba(255,255,255,.09)}
+.mode-btn.active{background:linear-gradient(100deg,#ff2638,#a9001c);border-color:rgba(255,38,56,.6);color:#fff;box-shadow:0 0 18px rgba(255,38,56,.35)}
+
 @media(max-width:600px){
   .app{padding:22px 18px 22px}
   .topbar{margin:3px 2px 30px}
@@ -217,6 +235,7 @@ body:before{
   .pattern-row{flex-direction:column}
   .pattern-row button{padding:12px}
   .scan-btn-row{flex-direction:column}
+  .mode-grid{grid-template-columns:repeat(2,1fr)}
 }
 @media(max-width:360px){
   .app{padding-left:12px;padding-right:12px}.brand-name{font-size:25px}.brand-sub{font-size:12px}
@@ -255,17 +274,19 @@ body:after{
 <body>
 <main class="app">
 
+  <!-- TOPBAR -->
   <header class="topbar">
     <div class="brand">
       <div class="logo" aria-hidden="true">N</div>
       <div><p class="brand-name">NITRO</p><p class="brand-sub">HOME ACCESS</p></div>
     </div>
     <div class="head-right">
-      <span class="version">v12.0</span>
+      <span class="version">v12.1</span>
       <button class="icon-btn" type="button" aria-label="Pengaturan" onclick="showMessage('Semua API tersambung real-time.','info')">⚙</button>
     </div>
   </header>
 
+  <!-- HERO -->
   <section class="hero">
     <div>
       <h2>Smart <span>NFC Access</span></h2>
@@ -274,6 +295,7 @@ body:after{
     <div class="nfc-symbol" aria-hidden="true">)))</div>
   </section>
 
+  <!-- SCANNER -->
   <section class="scanner" aria-live="polite">
     <div class="scan-stage" id="scanRing">
       <div class="radar"></div>
@@ -286,6 +308,7 @@ body:after{
     <p class="scan-hint" id="scanHint">Tempelkan HP/kartu NFC ke belakang HP ini<br>atau tap HP ke reader NITRO (lihat panel NFC)</p>
   </section>
 
+  <!-- ACTIONS -->
   <section class="actions">
     <button class="action scan-btn" id="scanButton" type="button">
       <span class="btn-icon">◉</span><span id="scanButtonText">Aktifkan Mode NFC HP</span>
@@ -296,6 +319,7 @@ body:after{
     </button>
   </section>
 
+  <!-- STATUS -->
   <section class="status">
     <div class="status-check" id="statusIcon">✓</div>
     <div class="status-copy">
@@ -315,7 +339,6 @@ body:after{
       <div class="stat"><p>Asing</p><strong id="unknownCount" class="red">0</strong></div>
       <div class="stat"><p>Status Pintu</p><strong id="doorStatus" class="gray">—</strong></div>
     </div>
-
     <div class="lists">
       <div class="list-card ok">
         <h4>Terdaftar ✅</h4>
@@ -338,13 +361,13 @@ body:after{
     <pre id="patternResult" class="pattern-result"></pre>
   </section>
 
-  <!-- DATA LENGKAP PERANGKAT -->
+  <!-- DATA PERANGKAT -->
   <section class="panel">
     <h3 class="panel-title">Data Lengkap Perangkat <small>Metadata Akurat</small></h3>
     <pre id="deviceMeta" class="pattern-result">Memuat data perangkat...</pre>
   </section>
 
-  <!-- DATA LENGKAP KARTU TERAKHIR -->
+  <!-- KARTU TERAKHIR -->
   <section class="panel">
     <h3 class="panel-title">Data Lengkap Kartu Terakhir <small>Full Payload</small></h3>
     <pre id="cardMeta" class="pattern-result">Belum ada kartu dipindai.</pre>
@@ -353,22 +376,16 @@ body:after{
   <!-- FREQUENCY SIGNAL SCANNER -->
   <section class="panel">
     <h3 class="panel-title">Frequency Signal Scanner <small>315 • 433 • 868 • 915 MHz</small></h3>
-
     <div class="stats">
       <div class="stat"><p>Frekuensi</p><strong id="rfFreq" class="gray">—</strong></div>
       <div class="stat"><p>Protokol</p><strong id="rfProto" class="gray">—</strong></div>
       <div class="stat"><p>Status</p><strong id="rfStatus" class="gray">OFF</strong></div>
     </div>
-
-    <div class="rf-signal-bar" id="rfSignalBar">
-      <i></i><i></i><i></i><i></i><i></i>
-    </div>
-
+    <div class="rf-signal-bar" id="rfSignalBar"><i></i><i></i><i></i><i></i><i></i></div>
     <div class="scan-btn-row">
       <button id="rfStartBtn" class="btn-start" type="button">⚡ Nyalakan Scanner</button>
       <button id="rfStopBtn" class="btn-stop" type="button" disabled>⏹ Matikan Scanner</button>
     </div>
-
     <pre id="rfResult" class="pattern-result">Scanner mati. Tekan "Nyalakan Scanner" untuk mulai mencari sinyal RF...</pre>
   </section>
 
@@ -384,7 +401,7 @@ body:after{
     <pre id="regResult" class="pattern-result">Belum ada remote terdaftar.</pre>
   </section>
 
-  <!-- TAP HP KE READER NITRO (NFC) -->
+  <!-- TAP HP KE READER NITRO -->
   <section class="panel">
     <h3 class="panel-title">Tap HP ke Reader NITRO <small>NFC 13.56 MHz • UID C97F2F12</small></h3>
     <div class="stats">
@@ -396,7 +413,38 @@ body:after{
       <input id="tapUidInput" value="C97F2F12" placeholder="UID yang dipancarkan (C97F2F12)" />
       <button id="tapBtn" type="button">Simulasi Tap ke Reader</button>
     </div>
-    <pre id="tapResult" class="pattern-result">Tekan "Simulasi Tap ke Reader" atau tempelkan kartu NFC ke belakang HP. Untuk menempel HP ke reader NITRO, gunakan kartu NFC/HCE yang memancarkan UID C97F2F12.</pre>
+    <pre id="tapResult" class="pattern-result">Tekan "Simulasi Tap ke Reader" atau tempelkan kartu NFC ke belakang HP.</pre>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- QUAD RF JAMMER CONTROLLER (TERHUBUNG KE ESP32 .ino)       -->
+  <!-- ========================================================= -->
+  <section class="panel">
+    <h3 class="panel-title">Quad RF Jammer Controller <small>4× nRF24 • ESP32 HSPI + VSPI</small></h3>
+    <div class="stats">
+      <div class="stat"><p>Status Jammer</p><strong id="jamStatus" class="gray">STANDBY</strong></div>
+      <div class="stat"><p>Mode Aktif</p><strong id="jamMode" class="gray">r</strong></div>
+      <div class="stat"><p>Modul</p><strong id="jamModules" class="gray">4× nRF24</strong></div>
+    </div>
+
+    <div class="scan-btn-row">
+      <button id="jamStartBtn" class="btn-start" type="button">▶ Start Jammer</button>
+      <button id="jamStopBtn" class="btn-stop" type="button" disabled>⏹ Stop Jammer</button>
+    </div>
+
+    <div class="mode-grid">
+      <button class="mode-btn active" data-mode="r" type="button">r • BT Random</button>
+      <button class="mode-btn" data-mode="w" type="button">w • WiFi</button>
+      <button class="mode-btn" data-mode="b" type="button">b • BLE</button>
+      <button class="mode-btn" data-mode="u" type="button">u • USB</button>
+      <button class="mode-btn" data-mode="v" type="button">v • Video</button>
+      <button class="mode-btn" data-mode="c" type="button">c • RC/Drones</button>
+      <button class="mode-btn" data-mode="f" type="button">f • Full Spectrum</button>
+      <button class="mode-btn" data-mode="?" type="button">? • Help</button>
+    </div>
+
+    <pre id="jamResult" class="pattern-result">Jammer standby. Tekan "Start Jammer" untuk mengaktifkan 4 modul nRF24.
+Perintah dikirim via API /api/jammer → Serial ESP32 (quad_rf_jammer_controller.ino).</pre>
   </section>
 
   <footer class="features">
@@ -450,6 +498,14 @@ const tapStatus   = document.getElementById("tapStatus");
 const tapUidInput = document.getElementById("tapUidInput");
 const tapBtn      = document.getElementById("tapBtn");
 const tapResult   = document.getElementById("tapResult");
+
+/* JAMMER ELEMEN */
+const jamStatus   = document.getElementById("jamStatus");
+const jamMode     = document.getElementById("jamMode");
+const jamStartBtn = document.getElementById("jamStartBtn");
+const jamStopBtn  = document.getElementById("jamStopBtn");
+const jamResult   = document.getElementById("jamResult");
+const modeBtns    = document.querySelectorAll(".mode-btn");
 
 /* ===== PESAN ===== */
 function showMessage(html, type = "info") {
@@ -772,7 +828,6 @@ function updateSignalBar(strength) {
   bars.forEach((b, i) => b.classList.toggle("on", i < strength));
 }
 
-/* ===== NYALAKAN SCANNER (REAL-TIME 100ms) ===== */
 async function startRfScanner() {
   if (rfScanActive) return;
   rfScanActive = true;
@@ -855,7 +910,6 @@ async function startRfScanner() {
   }, 100);
 }
 
-/* ===== MATIKAN SCANNER ===== */
 async function stopRfScanner() {
   if (!rfScanActive) return;
   rfScanActive = false;
@@ -873,7 +927,6 @@ async function stopRfScanner() {
   } catch (e) {}
 }
 
-/* ===== REGISTER REMOTE ===== */
 async function registerRf() {
   const freq = parseInt(regFreq.value.trim(), 10);
   const code = regCode.value.trim();
@@ -906,9 +959,7 @@ async function refreshRegistered() {
   } catch (e) {}
 }
 
-/* ============================================================
-   TAP HP KE READER NITRO (NFC 13.56 MHz / HCE)
-   ============================================================ */
+/* ===== TAP HP KE READER NITRO ===== */
 async function simulateTapToReader() {
   const uid = (tapUidInput.value || "C97F2F12").replace(/[^0-9A-Fa-f]/g, "").toUpperCase();
   if (!uid) { tapResult.textContent = "UID kosong."; return; }
@@ -951,7 +1002,94 @@ async function simulateTapToReader() {
   }
 }
 
-tapBtn.addEventListener("click", simulateTapToReader);
+/* ============================================================
+   QUAD RF JAMMER CONTROLLER — TERHUBUNG KE quad_rf_jammer_controller.ino
+   ============================================================ */
+let jammerActive = false;
+
+async function sendJammerCommand(action, mode = null) {
+  try {
+    const res = await fastFetch("/api/jammer", {
+      method: "POST",
+      body: JSON.stringify({ action, mode, source: "web_jammer" })
+    });
+    if (!res.data) {
+      jamResult.textContent = `Server error (${res.status}): ${res.raw || "bukan JSON"}`;
+      return null;
+    }
+    jamResult.textContent = JSON.stringify(res.data, null, 2);
+    return res.data;
+  } catch (e) {
+    jamResult.textContent = "Gagal menghubungi API /api/jammer: " + e.message;
+    return null;
+  }
+}
+
+async function startJammer() {
+  jammerActive = true;
+  jamStartBtn.disabled = true;
+  jamStopBtn.disabled  = false;
+  jamStatus.textContent = "ACTIVE";
+  jamStatus.className = "green";
+
+  const res = await sendJammerCommand("start");
+  showMessage(
+    `<b>Quad RF Jammer:</b> START dikirim ke ESP32<br><b>Perintah:</b> "start" via Serial`,
+    "success"
+  );
+  if (navigator.vibrate) navigator.vibrate([100, 50, 200]);
+}
+
+async function stopJammer() {
+  jammerActive = false;
+  jamStartBtn.disabled = false;
+  jamStopBtn.disabled  = true;
+  jamStatus.textContent = "STANDBY";
+  jamStatus.className = "gray";
+
+  await sendJammerCommand("stop");
+  showMessage(`<b>Quad RF Jammer:</b> STOP dikirim ke ESP32<br><b>Perintah:</b> "stop" via Serial`, "info");
+}
+
+async function setJammerMode(mode) {
+  jamMode.textContent = mode;
+  jamMode.className = "green";
+
+  modeBtns.forEach(b => b.classList.toggle("active", b.dataset.mode === mode));
+
+  if (mode === "?") {
+    await sendJammerCommand("help");
+    return;
+  }
+
+  await sendJammerCommand("mode", mode);
+  showMessage(`<b>Mode Jammer:</b> ${mode} dikirim ke ESP32`, "info");
+}
+
+async function pollJammer() {
+  try {
+    const res = await fastFetch("/api/jammer");
+    const data = res.data;
+    if (!data) return;
+
+    if (data.active) {
+      jamStatus.textContent = "ACTIVE";
+      jamStatus.className = "green";
+      jamStartBtn.disabled = true;
+      jamStopBtn.disabled  = false;
+    } else {
+      jamStatus.textContent = "STANDBY";
+      jamStatus.className = "gray";
+      jamStartBtn.disabled = false;
+      jamStopBtn.disabled  = true;
+    }
+
+    if (data.mode) {
+      jamMode.textContent = data.mode;
+      jamMode.className = "green";
+    }
+  } catch (e) {}
+}
 
 /* ===== EVENT & LOOP REAL-TIME ===== */
 scanBtn.addEventListener("click", startScan);
@@ -960,14 +1098,23 @@ patternBtn.addEventListener("click", analyzePattern);
 rfStartBtn.addEventListener("click", startRfScanner);
 rfStopBtn.addEventListener("click", stopRfScanner);
 regBtn.addEventListener("click", registerRf);
+tapBtn.addEventListener("click", simulateTapToReader);
+
+jamStartBtn.addEventListener("click", startJammer);
+jamStopBtn.addEventListener("click", stopJammer);
+modeBtns.forEach(btn => {
+  btn.addEventListener("click", () => setJammerMode(btn.dataset.mode));
+});
 
 setInterval(pollStatus, 1000);
 setInterval(refreshLists, 1500);
 setInterval(refreshRegistered, 2000);
+setInterval(pollJammer, 1200);
 
 pollStatus();
 refreshLists();
 refreshRegistered();
+pollJammer();
 </script>
 </body>
 </html>
