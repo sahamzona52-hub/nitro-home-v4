@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#08080d">
-<title>NITRO — Home Access v10.0</title>
+<title>NITRO — Home Access v12.0</title>
 <style>
 :root{
   --bg:#07080d;--surface:#11121b;--surface2:#0c0d14;--red:#ff2638;
@@ -261,7 +261,7 @@ body:after{
       <div><p class="brand-name">NITRO</p><p class="brand-sub">HOME ACCESS</p></div>
     </div>
     <div class="head-right">
-      <span class="version">v10.0</span>
+      <span class="version">v12.0</span>
       <button class="icon-btn" type="button" aria-label="Pengaturan" onclick="showMessage('Semua API tersambung real-time.','info')">⚙</button>
     </div>
   </header>
@@ -269,7 +269,7 @@ body:after{
   <section class="hero">
     <div>
       <h2>Smart <span>NFC Access</span></h2>
-      <p>Scan kartu apa pun • Otomatis terpisah • 4G LTE</p>
+      <p>Tap HP ke Reader NITRO • Otomatis terpisah • 4G LTE</p>
     </div>
     <div class="nfc-symbol" aria-hidden="true">)))</div>
   </section>
@@ -283,7 +283,7 @@ body:after{
       </div>
     </div>
     <h3 id="scanTitle">Menunggu <span class="red">Kartu/HP NFC...</span></h3>
-    <p class="scan-hint" id="scanHint">Tempelkan HP/kartu apa pun<br>ke belakang HP ini</p>
+    <p class="scan-hint" id="scanHint">Tempelkan HP/kartu NFC ke belakang HP ini<br>atau tap HP ke reader NITRO (lihat panel NFC)</p>
   </section>
 
   <section class="actions">
@@ -384,6 +384,21 @@ body:after{
     <pre id="regResult" class="pattern-result">Belum ada remote terdaftar.</pre>
   </section>
 
+  <!-- TAP HP KE READER NITRO (NFC) -->
+  <section class="panel">
+    <h3 class="panel-title">Tap HP ke Reader NITRO <small>NFC 13.56 MHz • UID C97F2F12</small></h3>
+    <div class="stats">
+      <div class="stat"><p>UID Aktif</p><strong id="tapUid" class="mono gray">C97F2F12</strong></div>
+      <div class="stat"><p>Mode</p><strong id="tapMode" class="gray">STANDBY</strong></div>
+      <div class="stat"><p>Status Tap</p><strong id="tapStatus" class="gray">—</strong></div>
+    </div>
+    <div class="pattern-row" style="margin-top:14px">
+      <input id="tapUidInput" value="C97F2F12" placeholder="UID yang dipancarkan (C97F2F12)" />
+      <button id="tapBtn" type="button">Simulasi Tap ke Reader</button>
+    </div>
+    <pre id="tapResult" class="pattern-result">Tekan "Simulasi Tap ke Reader" atau tempelkan kartu NFC ke belakang HP. Untuk menempel HP ke reader NITRO, gunakan kartu NFC/HCE yang memancarkan UID C97F2F12.</pre>
+  </section>
+
   <footer class="features">
     <div class="feature"><b>🛡️</b><span>Aman<br>&amp; Terpercaya</span></div>
     <div class="feature"><b>⚡</b><span>Cepat<br>&amp; Akurat</span></div>
@@ -428,6 +443,13 @@ const regCode   = document.getElementById("regCode");
 const regName   = document.getElementById("regName");
 const regBtn    = document.getElementById("regBtn");
 const regResult = document.getElementById("regResult");
+
+const tapUid      = document.getElementById("tapUid");
+const tapMode     = document.getElementById("tapMode");
+const tapStatus   = document.getElementById("tapStatus");
+const tapUidInput = document.getElementById("tapUidInput");
+const tapBtn      = document.getElementById("tapBtn");
+const tapResult   = document.getElementById("tapResult");
 
 /* ===== PESAN ===== */
 function showMessage(html, type = "info") {
@@ -884,6 +906,53 @@ async function refreshRegistered() {
   } catch (e) {}
 }
 
+/* ============================================================
+   TAP HP KE READER NITRO (NFC 13.56 MHz / HCE)
+   ============================================================ */
+async function simulateTapToReader() {
+  const uid = (tapUidInput.value || "C97F2F12").replace(/[^0-9A-Fa-f]/g, "").toUpperCase();
+  if (!uid) { tapResult.textContent = "UID kosong."; return; }
+
+  tapMode.textContent = "TAP";
+  tapMode.className = "green";
+  tapStatus.textContent = "MENGIRIM...";
+  tapStatus.className = "gray";
+
+  const data = await verifyCard(uid, "tap_reader");
+  tapUid.textContent = uid;
+  tapUid.className = "mono green";
+
+  const payload = {
+    tapMode: "HP ke Reader NITRO (HCE/UID)",
+    uid,
+    granted: data.granted,
+    category: data.category || (data.granted ? "registered" : "unknown"),
+    message: data.message,
+    source: data.source,
+    timestamp: data.timestamp || new Date().toISOString(),
+    meta: data.meta,
+    readerNote: "Reader NITRO membaca UID C97F2F12; relay terbuka jika granted."
+  };
+
+  tapResult.textContent = JSON.stringify(payload, null, 2);
+
+  if (data.granted) {
+    tapStatus.textContent = "DITERIMA ✅";
+    tapStatus.className = "green";
+    setState("granted");
+    showMessage(`<b>Tap Reader NITRO:</b> UID ${uid} → DITERIMA ✅<br><b>Relay:</b> Pintu/Motor TERBUKA`, "success");
+    if (navigator.vibrate) navigator.vibrate([100, 50, 200]);
+  } else {
+    tapStatus.textContent = "DITOLAK ❌";
+    tapStatus.className = "red";
+    setState("denied");
+    showMessage(`<b>Tap Reader NITRO:</b> UID ${uid} → DITOLAK ❌<br>Daftarkan kartu dulu di panel Ringkasan Kartu.`, "error");
+    if (navigator.vibrate) navigator.vibrate(300);
+  }
+}
+
+tapBtn.addEventListener("click", simulateTapToReader);
+
 /* ===== EVENT & LOOP REAL-TIME ===== */
 scanBtn.addEventListener("click", startScan);
 openBtn.addEventListener("click", remoteOpen);
@@ -892,9 +961,9 @@ rfStartBtn.addEventListener("click", startRfScanner);
 rfStopBtn.addEventListener("click", stopRfScanner);
 regBtn.addEventListener("click", registerRf);
 
-setInterval(pollStatus, 1000);        // device real-time 1 dtk
-setInterval(refreshLists, 1500);      // daftar kartu 1.5 dtk
-setInterval(refreshRegistered, 2000); // daftar remote 2 dtk
+setInterval(pollStatus, 1000);
+setInterval(refreshLists, 1500);
+setInterval(refreshRegistered, 2000);
 
 pollStatus();
 refreshLists();
