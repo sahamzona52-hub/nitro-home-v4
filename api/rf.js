@@ -1,30 +1,16 @@
 // api/rf.js
-// Menyimpan remote terdaftar & log realtime.
-// Endpoint:
-//  GET  /api/rf                 → status scanner + log + registered
-//  POST /api/rf { action:"scan_start"|"scan_stop" }
-//  POST /api/rf { freq, code, bits, pulses, protocol, device, source }
-//  POST /api/rf { action:"register", freq, code, name }
-//  POST /api/rf { action:"unregister", freq, code }
-
-let registered = [
-  // Remote contoh — bisa diubah via UI / register
-  { freq: 433, code: "0x1A2B3C", name: "Remote Motor Utama", addedAt: new Date().toISOString() }
-];
-
+let registered = [];
+let unknown = [];
 let rfLog = [];
 let lastRf = null;
-let scannerActive = false;
-let scannerStartedAt = null;
+let scannerActive = true; // default aktif agar sekali klik langsung terbaca
+let lastUpdate = Date.now();
 
 const ALLOWED_FREQS = [315, 433, 868, 915];
-
-function now() { return new Date().toISOString(); }
-function cleanCode(c) { return String(c || "").toUpperCase().trim(); }
-
-function isAllowed(freq, code) {
-  return registered.some(r => r.freq === Number(freq) && cleanCode(r.code) === cleanCode(code));
-}
+const nowISO = () => new Date().toISOString();
+const clean = (c) => String(c || "").toUpperCase().trim();
+const keyOf = (f, c) => `${Number(f)}:${clean(c)}`;
+const isAllowed = (f, c) => registered.some(r => keyOf(r.freq, r.code) === keyOf(f, c));
 
 export default function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -32,12 +18,13 @@ export default function handler(req, res) {
   if (req.method === "GET") {
     return res.status(200).json({
       scannerActive,
-      scannerStartedAt,
       total: rfLog.length,
       last: lastRf,
       log: rfLog.slice(-50),
       registered,
-      serverTime: now()
+      unknown,
+      lastUpdate,
+      serverTime: nowISO()
     });
   }
 
@@ -46,45 +33,35 @@ export default function handler(req, res) {
   const body = req.body || {};
   const { action, freq, code, bits, pulses, protocol, device, source, name } = body;
 
-  /* ===== SCANNER CONTROL ===== */
-  if (action === "scan_start") {
-    scannerActive = true;
-    scannerStartedAt = now();
-    return res.status(200).json({ ok: true, scannerActive, startedAt: scannerStartedAt });
-  }
-  if (action === "scan_stop") {
-    scannerActive = false;
-    scannerStartedAt = null;
-    return res.status(200).json({ ok: true, scannerActive });
-  }
+  if (action === "scan_start") { scannerActive = true; lastUpdate = Date.now(); return res.status(200).json({ ok: true, scannerActive }); }
+  if (action === "scan_stop")  { scannerActive = false; lastUpdate = Date.now(); return res.status(200).json({ ok: true, scannerActive }); }
 
-  /* ===== REGISTER REMOTE BARU ===== */
+  // REGISTER remote (dari HP)
   if (action === "register") {
     if (!freq || !code) return res.status(400).json({ error: "freq & code wajib" });
-    const key = `${Number(freq)}:${cleanCode(code)}`;
-    if (!registered.find(r => `${r.freq}:${cleanCode(r.code)}` === key)) {
-      registered.push({
-        freq: Number(freq),
-        code: cleanCode(code),
-        name: name || "Remote Baru",
-        addedAt: now()
-      });
+    const k = keyOf(freq, code);
+    if (!registered.find(r => keyOf(r.freq, r.code) === k)) {
+      registered.push({ freq: Number(freq), code: clean(code), name: name || "Remote Baru", addedAt: nowISO() });
     }
-    return res.status(200).json({ ok: true, registered });
+    unknown = unknown.filter(u => keyOf(u.freq, u.code) !== k);
+    lastUpdate = Date.now();
+    return res.status(200).json({ ok: true, registered, unknown });
   }
 
   if (action === "unregister") {
     if (!freq || !code) return res.status(400).json({ error: "freq & code wajib" });
-    registered = registered.filter(r => !(r.freq === Number(freq) && cleanCode(r.code) === cleanCode(code)));
+    registered = registered.filter(r => keyOf(r.freq, r.code) !== keyOf(freq, code));
+    lastUpdate = Date.now();
     return res.status(200).json({ ok: true, registered });
   }
 
-  /* ===== REMOTE RF MASUK DARI ESP32 ===== */
-  if (!freq || !code) return res.status(400).json({ error: "freq & code wajib untuk log RF" });
+  // REMOTE RF MASUK (sekali klik dari ESP32)
+  if (!freq || !code) return res.status(400).json({ error: "freq & code wajib" });
 
   const f = Number(freq);
-  const c = cleanCode(code);
+  const c = clean(code);
   const granted = isAllowed(f, c);
+
   const entry = {
     freq: f,
     code: c,
@@ -96,21 +73,44 @@ export default function handler(req, res) {
     source: source || "esp32_rf",
     granted,
     inAllowedFreqs: ALLOWED_FREQS.includes(f),
-    timestamp: now()
+    timestamp: nowISO()
   };
+
+  // AUTO-LEARN: jika belum terdaftar, simpan ke unknown agar langsung bisa didaftarkan dari HP
+  if (!granted) {
+    const k = keyOf(f, c);
+    if (!unknown.find(u => keyOf(u.freq, u.code) === k)) {
+      unknown.push({
+        freq: f,
+        code: c,
+        bits: entry.bits,
+        protocol: entry.protocol,
+        detectedAt: entry.timestamp,
+        lastSeen: entry.timestamp,
+        count: 1
+      });
+    } else {
+      const u = unknown.find(u => keyOf(u.freq, u.code) === k);
+      u.lastSeen = entry.timestamp;
+      u.count = (u.count || 1) + 1;
+    }
+  }
 
   rfLog.push(entry);
   if (rfLog.length > 200) rfLog.shift();
   lastRf = entry;
+  lastUpdate = Date.now();
 
   return res.status(200).json({
     granted,
     category: granted ? "registered" : "unknown",
+    relayTrigger: granted ? true : false, // ESP32 akan nyalakan relay jika true
     message: granted
-      ? `Remote ${f}MHz dikenali — pintu terbuka`
-      : `Remote ${f}MHz tidak terdaftar (silakan register)`,
+      ? `Remote ${f}MHz ${c} DITERIMA ✅ — Relay aktif (motor/mobil nyala)`
+      : `Remote ${f}MHz ${c} terdeteksi ❌ — daftarkan agar bisa dipakai`,
     data: entry,
     registered,
-    serverTime: now()
+    unknown,
+    serverTime: nowISO()
   });
 }
