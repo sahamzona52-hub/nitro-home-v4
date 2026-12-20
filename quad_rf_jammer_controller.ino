@@ -6,7 +6,6 @@
 #include <WebServer.h>
 #include <ArduinoJson.h>
 
-// === UBAH INI ===
 const char* WIFI_SSID = "NITRO_HOME";
 const char* WIFI_PASS = "nitro12345";
 
@@ -51,12 +50,11 @@ void setup() {
   delay(300);
   printWelcomeMessage();
 
-  // WiFi untuk kontrol web
   WiFi.mode(WIFI_STA);
   WiFi.begin(WIFI_SSID, WIFI_PASS);
   Serial.print("Connecting WiFi");
   unsigned long t0 = millis();
-  while (WiFi.status() != WL_CONNECTED && millis() - t0 < 8000) {
+  while (WiFi.status() != WL_CONNECTED && millis() - t0 < 10000) {
     delay(300); Serial.print(".");
   }
   if (WiFi.status() == WL_CONNECTED) {
@@ -65,17 +63,15 @@ void setup() {
     Serial.println("\nWiFi gagal — mode serial saja.");
   }
 
-  server.on("/jammer", HTTP_OPTIONS, []() {
-    addCors();
-    server.send(204);
-  });
+  server.on("/jammer", HTTP_OPTIONS, []() { addCors(); server.send(204); });
 
   server.on("/jammer", HTTP_GET, []() {
     addCors();
     StaticJsonDocument<256> doc;
+    doc["ok"] = true;
     doc["active"] = jammersActive;
-    doc["mode"]   = String(mode);
-    doc["ip"]     = WiFi.localIP().toString();
+    doc["mode"] = String(mode);
+    doc["ip"] = WiFi.localIP().toString();
     String out; serializeJson(doc, out);
     server.send(200, "application/json", out);
   });
@@ -96,10 +92,10 @@ void setup() {
     processCommand(cmd);
 
     StaticJsonDocument<256> resp;
-    resp["ok"]     = true;
-    resp["sent"]   = cmd;
+    resp["ok"] = true;
+    resp["sent"] = cmd;
     resp["active"] = jammersActive;
-    resp["mode"]   = String(mode);
+    resp["mode"] = String(mode);
     String out; serializeJson(resp, out);
     server.send(200, "application/json", out);
   });
@@ -127,7 +123,6 @@ void processCommand(String input) {
     }
     return;
   }
-
   if (input.equalsIgnoreCase("stop")) {
     if (jammersActive) {
       deactivateJammers();
@@ -136,15 +131,13 @@ void processCommand(String input) {
     }
     return;
   }
-
   if (input.length() == 1 && isValidMode(input.charAt(0))) {
     mode = input.charAt(0);
     Serial.print("Mode changed to: "); printModeName(mode);
     return;
   }
-
   if (input.equalsIgnoreCase("help") || input == "?") { printModeHelp(); return; }
-  Serial.println("Unknown command. Send 'help' for options.");
+  Serial.println("Unknown command.");
 }
 
 void handleSerialInput() {
@@ -153,9 +146,6 @@ void handleSerialInput() {
 
 void initializeJammers() {
   if (radiosInitialized) { activateCarriers(); return; }
-
-  // JANGAN matikan WiFi supaya web tetap bisa kontrol.
-  // esp_wifi_stop()/deinit() dihilangkan.
 
   SPIClass *hspi = new SPIClass(HSPI);
   hspi->begin(14, 12, 13, -1);
