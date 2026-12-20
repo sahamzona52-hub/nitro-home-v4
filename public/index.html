@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#08080d">
-<title>NITRO — Home Access v13.0</title>
+<title>NITRO — Home Access v14.0</title>
 <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
 <style>
 :root{
@@ -320,7 +320,7 @@ body:after{
       <div><p class="brand-name">NITRO</p><p class="brand-sub">HOME ACCESS</p></div>
     </div>
     <div class="head-right">
-      <span class="version">v13.0</span>
+      <span class="version">v14.0</span>
       <button class="icon-btn" type="button" aria-label="Pengaturan" onclick="showMessage('Semua sistem aktif real-time.','info')">⚙</button>
     </div>
   </header>
@@ -444,8 +444,8 @@ body:after{
     <pre id="tapResult" class="pattern-result">Tekan "Simulasi Tap ke Reader" atau tempelkan kartu NFC ke belakang HP.</pre>
   </section>
 
-  <!-- ===================== PANEL JAMMER LAMA (TETAP) ===================== -->
-  <section class="panel">
+  <!-- ===================== PANEL JAMMER ATAS (LENGKAP) ===================== -->
+  <section class="panel" id="jammerTopPanel">
     <h3 class="panel-title">Quad RF Jammer Controller <small>4× nRF24 • ESP32 HSPI + VSPI • MQTT</small></h3>
     <div class="stats">
       <div class="stat"><p>Status Jammer</p><strong id="jamStatus" class="gray">STANDBY</strong></div>
@@ -458,7 +458,7 @@ body:after{
       <button id="jamStopBtn" class="btn-stop" type="button" disabled>⏹ Stop Jammer</button>
     </div>
 
-    <div class="mode-grid">
+    <div class="mode-grid" id="jamTopModeGrid">
       <button class="mode-btn active" data-mode="r" type="button">r • BT Random</button>
       <button class="mode-btn" data-mode="w" type="button">w • WiFi</button>
       <button class="mode-btn" data-mode="b" type="button">b • BLE</button>
@@ -472,7 +472,7 @@ body:after{
     <pre id="jamResult" class="pattern-result">Menghubungkan MQTT...</pre>
   </section>
 
-  <!-- ===================== PANEL JAMMER DETAIL (BARU) ===================== -->
+  <!-- ===================== PANEL JAMMER BAWAH (DETAIL LENGKAP) ===================== -->
   <section class="panel" id="jammerDetailPanel">
     <h3 class="panel-title">Quad Jammer — Detail Lengkap <small>Real-time • 16 Mode • 4 Radio</small></h3>
 
@@ -653,7 +653,7 @@ const jamMode     = document.getElementById("jamMode");
 const jamStartBtn = document.getElementById("jamStartBtn");
 const jamStopBtn  = document.getElementById("jamStopBtn");
 const jamResult   = document.getElementById("jamResult");
-const modeBtns    = document.querySelectorAll(".mode-btn");
+const modeBtns    = document.querySelectorAll("#jamTopModeGrid .mode-btn");
 
 /* ===== PESAN ===== */
 function showMessage(html, type = "info") {
@@ -948,12 +948,20 @@ function mqttConnect() {
     jamResult.textContent = "MQTT terhubung. Menunggu status ESP32...";
     jdLog("MQTT terhubung", "out");
     mqttClient.subscribe(TOPIC_STAT);
+    // Auto-start jammer setelah 1 detik
     setTimeout(() => sendJammerCmd("start"), 1000);
+    // Minta status langsung
+    setTimeout(() => sendJammerCmd("status"), 1500);
   });
 
   mqttClient.on("reconnect", () => {
     jamResult.textContent = "MQTT reconnect...";
     jdLog("MQTT reconnect...", "err");
+  });
+
+  mqttClient.on("close", () => {
+    jamResult.textContent = "MQTT terputus.";
+    jdLog("MQTT terputus", "err");
   });
 
   mqttClient.on("message", (topic, payload) => {
@@ -1004,12 +1012,11 @@ function stopJammer() {
 function setJammerMode(mode) {
   jamMode.textContent = mode;
   jamMode.className = "green";
-  modeBtns.forEach(b => b.classList.toggle("active", b.dataset.mode === mode));
-  sendJammerCmd(mode === "?" ? "help" : mode);
-  // sync detail grid
-  document.querySelectorAll("#jdModeGrid .mode-btn").forEach(b => {
+  // sync kedua grid
+  document.querySelectorAll("#jamTopModeGrid .mode-btn, #jdModeGrid .mode-btn").forEach(b => {
     b.classList.toggle("active", b.dataset.mode === mode);
   });
+  sendJammerCmd(mode === "?" ? "help" : mode);
 }
 
 /* ============================================================
@@ -1061,8 +1068,7 @@ function jdLog(msg, kind = "cmd") {
   line.className = "log-line";
   line.innerHTML = `<span class="log-time">${t}</span><span class="log-cmd ${kind}">${msg}</span>`;
   jdLogEl.appendChild(line);
-  // max 50 lines
-  while (jdLogEl.children.length > 50) jdLogEl.removeChild(jdLogEl.firstChild);
+  while (jdLogEl.children.length > 80) jdLogEl.removeChild(jdLogEl.firstChild);
   jdLogEl.scrollTop = jdLogEl.scrollHeight;
 }
 
@@ -1096,14 +1102,13 @@ function jdUpdateStatus(data) {
 
   // Channels
   const chs = data.channels || [];
+  const radios = data.radios || [];
+  const enabled = data.enabled || [true, true, true, true];
   for (let i = 0; i < 4; i++) {
     const el = jdChEls[i];
     const val = chs[i];
     const valEl = el.querySelector(".ch-value");
     const barEl = el.querySelector(".ch-bar");
-    const radios = data.radios || [];
-    const enabled = data.enabled || [true, true, true, true];
-
     if (val != null) {
       valEl.textContent = val;
       barEl.style.width = Math.min(100, val) + "%";
@@ -1111,7 +1116,6 @@ function jdUpdateStatus(data) {
       valEl.textContent = "—";
       barEl.style.width = "0%";
     }
-
     const ok = radios[i] !== false;
     const en = enabled[i] !== false;
     el.classList.toggle("ok", ok && en);
@@ -1119,8 +1123,6 @@ function jdUpdateStatus(data) {
   }
 
   // Radio buttons
-  const radios = data.radios || [false, false, false, false];
-  const enabled = data.enabled || [true, true, true, true];
   jdRadioBtns.forEach((btn, i) => {
     btn.classList.toggle("ok", radios[i] === true);
     btn.classList.toggle("fail", radios[i] === false);
@@ -1129,9 +1131,30 @@ function jdUpdateStatus(data) {
 
   // Sync mode button active
   if (data.mode) {
-    jdModeBtns.forEach(b => b.classList.toggle("active", b.dataset.mode === data.mode));
-    modeBtns.forEach(b => b.classList.toggle("active", b.dataset.mode === data.mode));
+    document.querySelectorAll("#jamTopModeGrid .mode-btn, #jdModeGrid .mode-btn").forEach(b => {
+      b.classList.toggle("active", b.dataset.mode === data.mode);
+    });
   }
+
+  // Sync top panel status
+  if (data.active) {
+    jamStatus.textContent = "ACTIVE";
+    jamStatus.className = "green";
+    jamStartBtn.disabled = true;
+    jamStopBtn.disabled = false;
+    jammerActive = true;
+  } else {
+    jamStatus.textContent = "STANDBY";
+    jamStatus.className = "gray";
+    jamStartBtn.disabled = false;
+    jamStopBtn.disabled = true;
+    jammerActive = false;
+  }
+  if (data.mode) {
+    jamMode.textContent = data.mode;
+    jamMode.className = "green";
+  }
+  jamResult.textContent = JSON.stringify(data, null, 2);
 }
 
 /* Event listeners — detail */
