@@ -368,8 +368,17 @@ export function buildRange(result, size = 1000) {
 }
 
 export default function handler(req, res) {
+  // ===== CORS HEADERS =====
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
   res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
   res.setHeader("Pragma", "no-cache");
+
+  // ===== HANDLE PREFLIGHT OPTIONS =====
+  if (req.method === "OPTIONS") {
+    return res.status(204).end();
+  }
 
   if (req.method === "GET") {
     return res.status(200).json({
