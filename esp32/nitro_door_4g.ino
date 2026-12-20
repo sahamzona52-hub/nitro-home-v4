@@ -6,7 +6,7 @@
 #include "rf_receiver.h"
 
 const char apn[] = "internet";
-const char* SERVER_HOST = "nitro-home-v4.vercel.app"; // ganti domain Anda
+const char* SERVER_HOST = "nitro-home-v4.vercel.app"; // ganti dengan URL Vercel Anda!
 const int SERVER_PORT = 443;
 const char* DEVICE_NAME = "nitro-esp32-4g";
 
@@ -19,7 +19,7 @@ const char* DEVICE_NAME = "nitro-esp32-4g";
 #define MODEM_TX 17
 #define MODEM_PWRKEY 4
 
-#define RELAY_ACTIVE_MS 1500   // relay nyala 1.5 detik saat motor/mobil starter
+#define RELAY_ACTIVE_MS 1500
 #define POLL_INTERVAL 1500
 #define HEARTBEAT_INTERVAL 12000
 
@@ -28,8 +28,7 @@ HardwareSerial SerialAT(2);
 TinyGsm modem(SerialAT);
 TinyGsmClient client(modem);
 
-unsigned long lastPoll = 0, lastHeartbeat = 0;
-unsigned long relayOffAt = 0;
+unsigned long lastPoll = 0, lastHeartbeat = 0, relayOffAt = 0;
 bool relayActive = false;
 
 void setup() {
@@ -45,7 +44,7 @@ void setup() {
   modem.init();
   modem.waitForNetwork(60000);
   modem.gprsConnect(apn, "", "");
-  Serial.println("[NITRO] 4G LTE online — RF & NFC siap");
+  Serial.println("[NITRO] 4G LTE online");
 }
 
 void loop() {
@@ -61,18 +60,17 @@ void loop() {
     rfid.PICC_HaltA(); rfid.PCD_StopCrypto1();
   }
 
-  // RF: SEKALI KLIK → LANGSUNG KIRIM & RELAY AKTIF
+  // RF 1 klik → kirim & relay
   RfFrame rf;
   if (rfAvailable(rf)) {
+    Serial.printf("[RF] code=0x%X bits=%d proto=%s\n", rf.code, rf.bits, rf.protocol);
     bool granted = verifyRf(rf.freq, rf.code, rf.bits, rf.protocol, rf.pulseWidths, rf.pulseCount);
     if (granted) triggerRelay(); else deniedFeedback();
   }
 
-  // Remote open dari HP
   if (millis() - lastPoll > POLL_INTERVAL) { lastPoll = millis(); checkRemoteCommand(); }
   if (millis() - lastHeartbeat > HEARTBEAT_INTERVAL) { lastHeartbeat = millis(); sendHeartbeat(); }
 
-  // Auto off relay
   if (relayActive && millis() >= relayOffAt) {
     digitalWrite(RELAY_PIN, HIGH); digitalWrite(LED_PIN, LOW);
     relayActive = false;
@@ -80,8 +78,7 @@ void loop() {
 }
 
 void triggerRelay() {
-  digitalWrite(RELAY_PIN, LOW); // aktifkan relay (kontak starter motor/mobil nyambung)
-  digitalWrite(LED_PIN, HIGH);
+  digitalWrite(RELAY_PIN, LOW); digitalWrite(LED_PIN, HIGH);
   tone(BUZZER_PIN, 1500, 200);
   relayActive = true;
   relayOffAt = millis() + RELAY_ACTIVE_MS;
