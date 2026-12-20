@@ -65,7 +65,7 @@ bool rfAvailable(RfFrame &f) {
   }
   f.code = code;
   f.bits = bits;
-  f.valid = (bits >= 16);
+  f.valid = bits >= 16;
   detectProtocol(f);
   return f.valid;
 }
