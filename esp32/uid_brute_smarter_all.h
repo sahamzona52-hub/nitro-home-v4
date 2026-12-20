@@ -5,8 +5,17 @@
 #include <stdbool.h>
 #include <string.h>
 #include <stdlib.h>
+#include <stdio.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 #define PATTERN_ENGINE_MAX_SAMPLES 5u
+#define MAX_RANGE_SIZE 1000u
+#define MAX_INCK_STEP 0x100000u
+#define BCD_MAX_DECIMAL 99999999u
+#define BINOM_SAT 0x40000000u
 
 typedef enum {
     PatternUnknown,
@@ -26,10 +35,13 @@ typedef struct {
     uint32_t range_size;
     uint32_t bitmask;
     uint32_t samples[PATTERN_ENGINE_MAX_SAMPLES];
-    uint8_t sample_count;
+    uint8_t  sample_count;
+    bool     valid;
 } PatternResult;
 
+/* ===== PUBLIC API ===== */
 bool pattern_engine_detect(const uint32_t* uids, uint8_t count, PatternResult* result);
+bool pattern_engine_detect_quick(const uint32_t* uids, uint8_t count, PatternResult* result);
 bool pattern_engine_build_range(const PatternResult* result, uint32_t* range, uint16_t range_size, uint16_t* actual_size);
 uint32_t pattern_engine_uid_at(const PatternResult* result, uint32_t index);
 const char* pattern_engine_get_name(PatternType type);
@@ -37,11 +49,13 @@ bool pattern_engine_validate_range(uint32_t start, uint32_t end, uint32_t step);
 bool pattern_engine_extract_uid(const uint8_t* raw_uid, uint8_t uid_len, uint32_t* uid_out, uint8_t prefix_out[3]);
 bool pattern_engine_detect_bitmask(const uint32_t* uids, uint8_t count, PatternResult* result);
 
-#define MAX_RANGE_SIZE 1000u
-#define MAX_INCK_STEP 0x100000u
-#define BCD_MAX_DECIMAL 99999999u
-#define BINOM_SAT 0x40000000u
+/* Helper tambahan (real-time & lengkap) */
+void pattern_engine_format_uid(uint32_t uid, char out[11]);
+void pattern_engine_to_json(const PatternResult* result, char* out, size_t out_size);
+void pattern_engine_print_summary(const PatternResult* result);
+bool pattern_engine_extract_uid_rc522(const uint8_t* uid_bytes, uint8_t len, uint32_t* uid_out);
 
+/* ===== INTERNAL HELPERS ===== */
 static uint32_t pattern_engine_gcd(uint32_t a, uint32_t b) {
     while (b != 0) { uint32_t t = a % b; a = b; b = t; }
     return a;
@@ -49,7 +63,7 @@ static uint32_t pattern_engine_gcd(uint32_t a, uint32_t b) {
 
 static uint32_t pattern_engine_bswap32(uint32_t v) {
     return ((v & 0x000000FFu) << 24) | ((v & 0x0000FF00u) << 8) |
-           ((v & 0x00FF0000u) >> 8) | ((v & 0xFF000000u) >> 24);
+           ((v & 0x00FF0000u) >> 8)  | ((v & 0xFF000000u) >> 24);
 }
 
 static uint8_t pattern_engine_popcount32(uint32_t v) {
@@ -107,32 +121,19 @@ static uint32_t pattern_engine_cap_end(uint32_t start, uint32_t end, uint32_t st
     return (uint32_t)capped;
 }
 
-bool pattern_engine_extract_uid(const uint8_t* raw_uid, uint8_t uid_len, uint32_t* uid_out, uint8_t prefix_out[3]) {
-    if (!raw_uid || !uid_out) return false;
-    if (uid_len != 4 && uid_len != 7) return false;
-    uint8_t start_idx = (uid_len == 7) ? 3 : 0;
-    if (uid_len == 7 && prefix_out) memcpy(prefix_out, raw_uid, 3);
-    else if (prefix_out) memset(prefix_out, 0, 3);
-    uint32_t uid = 0;
-    for (uint8_t i = start_idx; i < uid_len; i++) uid = (uid << 8) | raw_uid[i];
-    if (uid == 0 || uid == 0xFFFFFFFFu) return false;
-    *uid_out = uid;
-    return true;
-}
-
 static uint32_t pattern_engine_domain_to_uid(PatternType type, uint32_t domain) {
     switch (type) {
         case PatternLeInc: return pattern_engine_bswap32(domain);
-        case PatternBcd: return pattern_engine_bcd_encode(domain);
-        default: return domain;
+        case PatternBcd:   return pattern_engine_bcd_encode(domain);
+        default:           return domain;
     }
 }
 
 static uint32_t pattern_engine_uid_to_domain(PatternType type, uint32_t uid) {
     switch (type) {
         case PatternLeInc: return pattern_engine_bswap32(uid);
-        case PatternBcd: return pattern_engine_bcd_decode(uid);
-        default: return uid;
+        case PatternBcd:   return pattern_engine_bcd_decode(uid);
+        default:           return uid;
     }
 }
 
@@ -216,6 +217,75 @@ static uint32_t pattern_engine_sample_combo(uint32_t sample, const uint8_t* bits
     return c;
 }
 
+static uint32_t pattern_engine_candidate_count(const PatternResult* result) {
+    if (result->type == PatternBitmask) {
+        uint8_t v = pattern_engine_popcount32(result->bitmask);
+        uint64_t full = (v >= 31u) ? MAX_RANGE_SIZE : (uint64_t)(1u << v);
+        uint8_t bits[32]; pattern_engine_varying_bits(result->bitmask, bits);
+        uint32_t combos[PATTERN_ENGINE_MAX_SAMPLES]; uint8_t distinct = 0;
+        for (uint8_t i = 0; i < result->sample_count; i++) {
+            if ((result->samples[i] & ~result->bitmask) != result->start_uid) continue;
+            uint32_t c = pattern_engine_sample_combo(result->samples[i], bits, v);
+            bool seen = false;
+            for (uint8_t j = 0; j < distinct; j++) if (combos[j] == c) { seen = true; break; }
+            if (!seen) combos[distinct++] = c;
+        }
+        uint64_t count = full;
+        if (result->sample_count > 0u && full > distinct) count = full - distinct;
+        if (count > MAX_RANGE_SIZE) count = MAX_RANGE_SIZE;
+        if (count == 0u) count = (full > MAX_RANGE_SIZE) ? MAX_RANGE_SIZE : full;
+        return (uint32_t)count;
+    }
+    uint32_t n = pattern_engine_linear_n(result);
+    uint32_t sp[PATTERN_ENGINE_MAX_SAMPLES]; uint8_t m = pattern_engine_linear_sample_positions(result, n, sp);
+    if (m > 0u && (n - m) > 0u) return n - m;
+    return n;
+}
+
+static bool pattern_engine_finalize(PatternResult* result, const uint32_t* sorted, uint8_t count) {
+    result->sample_count = count;
+    for (uint8_t i = 0; i < count && i < PATTERN_ENGINE_MAX_SAMPLES; i++) result->samples[i] = sorted[i];
+    result->range_size = pattern_engine_candidate_count(result);
+    result->valid = true;
+    return true;
+}
+
+/* ===== PUBLIC: EXTRACT UID ===== */
+bool pattern_engine_extract_uid(const uint8_t* raw_uid, uint8_t uid_len, uint32_t* uid_out, uint8_t prefix_out[3]) {
+    if (!raw_uid || !uid_out) return false;
+    if (uid_len != 4 && uid_len != 7) return false;
+    uint8_t start_idx = (uid_len == 7) ? 3 : 0;
+    if (uid_len == 7 && prefix_out) memcpy(prefix_out, raw_uid, 3);
+    else if (prefix_out) memset(prefix_out, 0, 3);
+    uint32_t uid = 0;
+    for (uint8_t i = start_idx; i < uid_len; i++) uid = (uid << 8) | raw_uid[i];
+    if (uid == 0 || uid == 0xFFFFFFFFu) return false;
+    *uid_out = uid;
+    return true;
+}
+
+/* Helper: extract UID dari MFRC522 (4 byte UID) → uint32_t */
+bool pattern_engine_extract_uid_rc522(const uint8_t* uid_bytes, uint8_t len, uint32_t* uid_out) {
+    return pattern_engine_extract_uid(uid_bytes, len, uid_out, NULL);
+}
+
+/* ===== PUBLIC: BITMASK DETECT ===== */
+bool pattern_engine_detect_bitmask(const uint32_t* uids, uint8_t count, PatternResult* result) {
+    uint32_t and_m = 0xFFFFFFFFu, or_m = 0;
+    for (uint8_t i = 0; i < count; i++) { and_m &= uids[i]; or_m |= uids[i]; }
+    uint32_t bm = and_m ^ or_m;
+    if (bm != 0) {
+        result->type = PatternBitmask;
+        result->start_uid = and_m;
+        result->end_uid = or_m;
+        result->step = 1;
+        result->bitmask = bm;
+        return true;
+    }
+    return false;
+}
+
+/* ===== PUBLIC: UID AT ===== */
 uint32_t pattern_engine_uid_at(const PatternResult* result, uint32_t index) {
     if (!result) return 0;
     if (result->type == PatternBitmask) {
@@ -252,53 +322,7 @@ uint32_t pattern_engine_uid_at(const PatternResult* result, uint32_t index) {
     return pattern_engine_domain_to_uid(result->type, result->start_uid + pos * step);
 }
 
-static uint32_t pattern_engine_candidate_count(const PatternResult* result) {
-    if (result->type == PatternBitmask) {
-        uint8_t v = pattern_engine_popcount32(result->bitmask);
-        uint64_t full = (v >= 31u) ? MAX_RANGE_SIZE : (uint64_t)(1u << v);
-        uint8_t bits[32]; pattern_engine_varying_bits(result->bitmask, bits);
-        uint32_t combos[PATTERN_ENGINE_MAX_SAMPLES]; uint8_t distinct = 0;
-        for (uint8_t i = 0; i < result->sample_count; i++) {
-            if ((result->samples[i] & ~result->bitmask) != result->start_uid) continue;
-            uint32_t c = pattern_engine_sample_combo(result->samples[i], bits, v);
-            bool seen = false;
-            for (uint8_t j = 0; j < distinct; j++) if (combos[j] == c) { seen = true; break; }
-            if (!seen) combos[distinct++] = c;
-        }
-        uint64_t count = full;
-        if (result->sample_count > 0u && full > distinct) count = full - distinct;
-        if (count > MAX_RANGE_SIZE) count = MAX_RANGE_SIZE;
-        if (count == 0u) count = (full > MAX_RANGE_SIZE) ? MAX_RANGE_SIZE : full;
-        return (uint32_t)count;
-    }
-    uint32_t n = pattern_engine_linear_n(result);
-    uint32_t sp[PATTERN_ENGINE_MAX_SAMPLES]; uint8_t m = pattern_engine_linear_sample_positions(result, n, sp);
-    if (m > 0u && (n - m) > 0u) return n - m;
-    return n;
-}
-
-static bool pattern_engine_finalize(PatternResult* result, const uint32_t* sorted, uint8_t count) {
-    result->sample_count = count;
-    for (uint8_t i = 0; i < count && i < PATTERN_ENGINE_MAX_SAMPLES; i++) result->samples[i] = sorted[i];
-    result->range_size = pattern_engine_candidate_count(result);
-    return true;
-}
-
-bool pattern_engine_detect_bitmask(const uint32_t* uids, uint8_t count, PatternResult* result) {
-    uint32_t and_m = 0xFFFFFFFFu, or_m = 0;
-    for (uint8_t i = 0; i < count; i++) { and_m &= uids[i]; or_m |= uids[i]; }
-    uint32_t bm = and_m ^ or_m;
-    if (bm != 0) {
-        result->type = PatternBitmask;
-        result->start_uid = and_m;
-        result->end_uid = or_m;
-        result->step = 1;
-        result->bitmask = bm;
-        return true;
-    }
-    return false;
-}
-
+/* ===== PUBLIC: DETECT PATTERN ===== */
 bool pattern_engine_detect(const uint32_t* uids, uint8_t count, PatternResult* result) {
     if (!uids || !result || count == 0 || count > 5) return false;
     memset(result, 0, sizeof(*result));
@@ -437,6 +461,12 @@ bool pattern_engine_detect(const uint32_t* uids, uint8_t count, PatternResult* r
     return pattern_engine_finalize(result, sorted, count);
 }
 
+/* Wrapper real-time */
+bool pattern_engine_detect_quick(const uint32_t* uids, uint8_t count, PatternResult* result) {
+    return pattern_engine_detect(uids, count, result);
+}
+
+/* ===== PUBLIC: VALIDATE & BUILD RANGE ===== */
 bool pattern_engine_validate_range(uint32_t start, uint32_t end, uint32_t step) {
     if (step == 0 || start >= end) return false;
     uint64_t size = ((uint64_t)end - start) / step + 1u;
@@ -455,6 +485,7 @@ bool pattern_engine_build_range(const PatternResult* result, uint32_t* range, ui
     return true;
 }
 
+/* ===== PUBLIC: NAME ===== */
 const char* pattern_engine_get_name(PatternType type) {
     switch (type) {
         case PatternInc1: return "+1 Linear";
@@ -468,6 +499,49 @@ const char* pattern_engine_get_name(PatternType type) {
     }
 }
 
+/* ===== HELPER TAMBAHAN: FORMAT UID ===== */
+void pattern_engine_format_uid(uint32_t uid, char out[11]) {
+    snprintf(out, 11, "0x%08X", (unsigned)uid);
+}
+
+/* ===== HELPER TAMBAHAN: TO JSON (ringkas, siap kirim) ===== */
+void pattern_engine_to_json(const PatternResult* result, char* out, size_t out_size) {
+    if (!result || !out || out_size == 0) return;
+    char s[11], e[11], bm[11];
+    pattern_engine_format_uid(result->start_uid, s);
+    pattern_engine_format_uid(result->end_uid, e);
+    if (result->bitmask) pattern_engine_format_uid(result->bitmask, bm);
+    else strcpy(bm, "-");
+
+    snprintf(out, out_size,
+        "{\"engine\":\"pattern_engine.c\",\"type\":\"%d\",\"name\":\"%s\","
+        "\"start_uid\":\"%s\",\"end_uid\":\"%s\",\"step\":%u,"
+        "\"bitmask\":\"%s\",\"range_size\":%u}",
+        (int)result->type,
+        pattern_engine_get_name(result->type),
+        s, e,
+        (unsigned)result->step,
+        bm,
+        (unsigned)result->range_size
+    );
+}
+
+/* ===== HELPER TAMBAHAN: PRINT SUMMARY ===== */
+void pattern_engine_print_summary(const PatternResult* result) {
+    if (!result) return;
+    char s[11], e[11];
+    pattern_engine_format_uid(result->start_uid, s);
+    pattern_engine_format_uid(result->end_uid, e);
+    printf("[PATTERN] type=%s start=%s end=%s step=%u range=%u samples=%u\n",
+        pattern_engine_get_name(result->type),
+        s, e,
+        (unsigned)result->step,
+        (unsigned)result->range_size,
+        (unsigned)result->sample_count
+    );
+}
+
+/* ===== TEST ===== */
 static bool test_pattern_engine_basic(void) {
     uint32_t uids[3] = {0xC97F2F10, 0xC97F2F11, 0xC97F2F12};
     PatternResult res;
@@ -485,11 +559,23 @@ static bool test_pattern_engine_bcd(void) {
     return res.type == PatternBcd || res.type == PatternInc1;
 }
 
+static bool test_pattern_engine_extract_rc522(void) {
+    uint8_t raw[4] = {0xC9, 0x7F, 0x2F, 0x12};
+    uint32_t uid = 0;
+    if (!pattern_engine_extract_uid_rc522(raw, 4, &uid)) return false;
+    return uid == 0xC97F2F12u;
+}
+
 static bool run_uid_brute_smarter_tests(void) {
     bool ok = true;
     ok &= test_pattern_engine_basic();
     ok &= test_pattern_engine_bcd();
+    ok &= test_pattern_engine_extract_rc522();
     return ok;
 }
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif
