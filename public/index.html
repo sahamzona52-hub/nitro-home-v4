@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#08080d">
-<title>NITRO — Home Access v12.2</title>
+<title>NITRO — Home Access v13.0</title>
 <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
 <style>
 :root{
@@ -260,6 +260,55 @@ body:after{
 @keyframes signalBounce{from{transform:scaleY(.82);opacity:.65}to{transform:scaleY(1);opacity:1}}
 @keyframes featureFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}}
+
+/* ================= TAMBAHAN CSS JAMMER DETAIL ================= */
+.jam-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+.jam-channel{position:relative;padding:14px 8px 10px;border-radius:16px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.03);text-align:center;overflow:hidden}
+.jam-channel .ch-label{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#8f97a8;margin-bottom:4px}
+.jam-channel .ch-value{font-size:24px;font-weight:800;font-family:"JetBrains Mono",ui-monospace,monospace;color:#ff8b59;line-height:1}
+.jam-channel .ch-bar{position:absolute;left:0;bottom:0;height:4px;background:linear-gradient(90deg,#ff2638,#ff8b59);transition:width .25s ease,background .25s ease;border-radius:0 4px 0 0}
+.jam-channel.off{opacity:.4}
+.jam-channel.ok .ch-value{color:#14df78}
+.jam-channel.ok .ch-bar{background:linear-gradient(90deg,#14df78,#0a9e54)}
+
+.jam-radio-row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+.jam-radio{padding:10px 6px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.03);text-align:center;font-size:11px;font-weight:700;cursor:pointer;transition:.15s;color:#cbd2e1}
+.jam-radio .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:#4b5563;vertical-align:middle}
+.jam-radio.ok .dot{background:#14df78;box-shadow:0 0 8px rgba(20,223,120,.6)}
+.jam-radio.fail .dot{background:#ff2638}
+.jam-radio.disabled{opacity:.45;text-decoration:line-through}
+.jam-radio:hover{background:rgba(255,255,255,.08)}
+
+.jam-controls{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:14px}
+.jam-control{display:flex;flex-direction:column;gap:6px}
+.jam-control label{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#8f97a8}
+.jam-control select,.jam-control input{padding:11px 12px;border-radius:12px;font-size:13px;font-family:"JetBrains Mono",ui-monospace,monospace;color:#fff;outline:none;border:1px solid rgba(255,255,255,.13);background:rgba(0,0,0,.35)}
+.jam-control select:focus,.jam-control input:focus{border-color:rgba(255,38,56,.6);box-shadow:0 0 0 3px rgba(255,38,56,.12)}
+.jam-control button{padding:11px 12px;border-radius:12px;border:none;cursor:pointer;font-weight:750;font-size:12px;color:#fff;background:linear-gradient(100deg,#ed1729,#b90020);box-shadow:0 8px 22px rgba(255,20,40,.22)}
+.jam-control button:hover{filter:brightness(1.1)}
+
+.jam-log{margin-top:14px;max-height:180px;overflow-y:auto;padding:12px;border-radius:14px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.1);font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;line-height:1.7;color:#aeb6c7}
+.jam-log .log-line{padding:2px 0;border-bottom:1px dashed rgba(255,255,255,.06)}
+.jam-log .log-line:last-child{border-bottom:none}
+.jam-log .log-time{color:#6b7280;margin-right:8px}
+.jam-log .log-cmd{color:#14df78}
+.jam-log .log-cmd.out{color:#16c9ed}
+.jam-log .log-cmd.err{color:#ff4d5e}
+
+.jam-status-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+.jam-status-cell{padding:12px 10px;border-radius:14px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03);text-align:center}
+.jam-status-cell p{margin:0 0 6px;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#8f97a8}
+.jam-status-cell strong{display:block;font-size:16px;font-weight:800;font-family:"JetBrains Mono",ui-monospace,monospace;color:#e7eaf2}
+.jam-status-cell strong.green{color:#14df78}
+.jam-status-cell strong.red{color:#ff4d5e}
+.jam-status-cell strong.gray{color:#9aa3b5}
+
+@media(max-width:600px){
+  .jam-grid{grid-template-columns:repeat(2,1fr)}
+  .jam-radio-row{grid-template-columns:repeat(2,1fr)}
+  .jam-controls{grid-template-columns:1fr}
+  .jam-status-grid{grid-template-columns:repeat(2,1fr)}
+}
 </style>
 </head>
 <body>
@@ -271,7 +320,7 @@ body:after{
       <div><p class="brand-name">NITRO</p><p class="brand-sub">HOME ACCESS</p></div>
     </div>
     <div class="head-right">
-      <span class="version">v12.2</span>
+      <span class="version">v13.0</span>
       <button class="icon-btn" type="button" aria-label="Pengaturan" onclick="showMessage('Semua sistem aktif real-time.','info')">⚙</button>
     </div>
   </header>
@@ -395,7 +444,7 @@ body:after{
     <pre id="tapResult" class="pattern-result">Tekan "Simulasi Tap ke Reader" atau tempelkan kartu NFC ke belakang HP.</pre>
   </section>
 
-  <!-- QUAD RF JAMMER CONTROLLER (MQTT) -->
+  <!-- ===================== PANEL JAMMER LAMA (TETAP) ===================== -->
   <section class="panel">
     <h3 class="panel-title">Quad RF Jammer Controller <small>4× nRF24 • ESP32 HSPI + VSPI • MQTT</small></h3>
     <div class="stats">
@@ -423,6 +472,130 @@ body:after{
     <pre id="jamResult" class="pattern-result">Menghubungkan MQTT...</pre>
   </section>
 
+  <!-- ===================== PANEL JAMMER DETAIL (BARU) ===================== -->
+  <section class="panel" id="jammerDetailPanel">
+    <h3 class="panel-title">Quad Jammer — Detail Lengkap <small>Real-time • 16 Mode • 4 Radio</small></h3>
+
+    <!-- Status grid -->
+    <div class="jam-status-grid">
+      <div class="jam-status-cell"><p>Online</p><strong id="jdOnline" class="gray">—</strong></div>
+      <div class="jam-status-cell"><p>Active</p><strong id="jdActive" class="gray">—</strong></div>
+      <div class="jam-status-cell"><p>Uptime</p><strong id="jdUptime" class="gray">—</strong></div>
+      <div class="jam-status-cell"><p>Heap</p><strong id="jdHeap" class="gray">—</strong></div>
+      <div class="jam-status-cell"><p>RSSI</p><strong id="jdRssi" class="gray">—</strong></div>
+      <div class="jam-status-cell"><p>IP</p><strong id="jdIp" class="gray">—</strong></div>
+      <div class="jam-status-cell"><p>Hops/s</p><strong id="jdHopsS" class="gray">—</strong></div>
+      <div class="jam-status-cell"><p>TX Error</p><strong id="jdTxErr" class="gray">—</strong></div>
+    </div>
+
+    <!-- Channel per radio -->
+    <div class="jam-grid">
+      <div class="jam-channel" id="jdCh0"><div class="ch-label">Radio 0</div><div class="ch-value">—</div><div class="ch-bar" style="width:0%"></div></div>
+      <div class="jam-channel" id="jdCh1"><div class="ch-label">Radio 1</div><div class="ch-value">—</div><div class="ch-bar" style="width:0%"></div></div>
+      <div class="jam-channel" id="jdCh2"><div class="ch-label">Radio 2</div><div class="ch-value">—</div><div class="ch-bar" style="width:0%"></div></div>
+      <div class="jam-channel" id="jdCh3"><div class="ch-label">Radio 3</div><div class="ch-value">—</div><div class="ch-bar" style="width:0%"></div></div>
+    </div>
+
+    <!-- Radio enable/disable -->
+    <div class="jam-radio-row" id="jdRadioRow">
+      <button class="jam-radio" data-idx="0" type="button"><span class="dot"></span>R0</button>
+      <button class="jam-radio" data-idx="1" type="button"><span class="dot"></span>R1</button>
+      <button class="jam-radio" data-idx="2" type="button"><span class="dot"></span>R2</button>
+      <button class="jam-radio" data-idx="3" type="button"><span class="dot"></span>R3</button>
+    </div>
+
+    <!-- Kontrol power & rate -->
+    <div class="jam-controls">
+      <div class="jam-control">
+        <label>PA Level</label>
+        <select id="jdPowerSelect">
+          <option value="MAX">MAX (100 mW)</option>
+          <option value="HIGH">HIGH (10 mW)</option>
+          <option value="LOW">LOW (1 mW)</option>
+          <option value="MIN">MIN (0.4 mW)</option>
+        </select>
+        <button id="jdPowerBtn" type="button">Set Power</button>
+      </div>
+      <div class="jam-control">
+        <label>Data Rate</label>
+        <select id="jdRateSelect">
+          <option value="2M">2 Mbps</option>
+          <option value="1M">1 Mbps</option>
+          <option value="250K">250 Kbps</option>
+        </select>
+        <button id="jdRateBtn" type="button">Set Rate</button>
+      </div>
+    </div>
+
+    <!-- Manual channel -->
+    <div class="jam-controls">
+      <div class="jam-control">
+        <label>Channel Manual (Radio 0-3)</label>
+        <input id="jdChIdx" type="number" min="0" max="3" value="0" placeholder="0-3" />
+        <input id="jdChVal" type="number" min="1" max="100" value="50" placeholder="1-100" />
+        <button id="jdChBtn" type="button">Set Channel</button>
+      </div>
+      <div class="jam-control">
+        <label>Channel Semua Radio</label>
+        <input id="jdChAllVal" type="number" min="1" max="100" value="50" placeholder="1-100" />
+        <button id="jdChAllBtn" type="button">Set All Channel</button>
+      </div>
+    </div>
+
+    <!-- Burst & Profile -->
+    <div class="jam-controls">
+      <div class="jam-control">
+        <label>Burst (off sementara)</label>
+        <input id="jdBurstMs" type="number" min="50" max="10000" value="500" placeholder="ms" />
+        <button id="jdBurstBtn" type="button">Burst</button>
+      </div>
+      <div class="jam-control">
+        <label>Profile NVS</label>
+        <div style="display:flex;gap:8px">
+          <button id="jdProfileSave" type="button" style="flex:1">Save</button>
+          <button id="jdProfileLoad" type="button" style="flex:1;background:linear-gradient(100deg,#0799f4,#0064ed)">Load</button>
+        </div>
+        <button id="jdProfileReset" type="button" style="background:linear-gradient(100deg,#6b7280,#374151)">Reset</button>
+      </div>
+    </div>
+
+    <!-- Semua mode 16 -->
+    <h4 style="margin:18px 0 8px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#8f97a8">Semua Mode (16)</h4>
+    <div class="mode-grid" id="jdModeGrid">
+      <button class="mode-btn" data-mode="r" type="button">r • BT Random</button>
+      <button class="mode-btn" data-mode="w" type="button">w • WiFi</button>
+      <button class="mode-btn" data-mode="b" type="button">b • BLE</button>
+      <button class="mode-btn" data-mode="u" type="button">u • USB</button>
+      <button class="mode-btn" data-mode="v" type="button">v • Video</button>
+      <button class="mode-btn" data-mode="c" type="button">c • RC</button>
+      <button class="mode-btn" data-mode="f" type="button">f • Full</button>
+      <button class="mode-btn" data-mode="d" type="button">d • Dual</button>
+      <button class="mode-btn" data-mode="s" type="button">s • Sweep</button>
+      <button class="mode-btn" data-mode="t" type="button">t • Turbo</button>
+      <button class="mode-btn" data-mode="x" type="button">x • Extreme</button>
+      <button class="mode-btn" data-mode="y" type="button">y • Burst4Q</button>
+      <button class="mode-btn" data-mode="z" type="button">z • Chaos</button>
+      <button class="mode-btn" data-mode="q" type="button">q • QuadWiFi</button>
+      <button class="mode-btn" data-mode="p" type="button">p • Pulse</button>
+      <button class="mode-btn" data-mode="m" type="button">m • Manual</button>
+    </div>
+
+    <!-- Extra commands -->
+    <div class="scan-btn-row" style="margin-top:14px">
+      <button id="jdScanBtn" class="btn-start" type="button" style="background:linear-gradient(100deg,#16c9ed,#0a7bb3)">🔍 Scan Channel</button>
+      <button id="jdHopsBtn" class="btn-start" type="button" style="background:linear-gradient(100deg,#8b5cf6,#5b21b6)">📊 Hops</button>
+      <button id="jdPingBtn" class="btn-start" type="button" style="background:linear-gradient(100deg,#f59e0b,#b45309)">📡 Ping</button>
+    </div>
+
+    <!-- Log -->
+    <h4 style="margin:18px 0 8px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#8f97a8">Log Perintah</h4>
+    <div class="jam-log" id="jdLog"><div class="log-line"><span class="log-time">--:--:--</span><span class="log-cmd">Menunggu koneksi MQTT...</span></div></div>
+
+    <!-- Raw JSON -->
+    <h4 style="margin:18px 0 8px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#8f97a8">Raw JSON Status</h4>
+    <pre id="jdRawJson" class="pattern-result">Belum ada data.</pre>
+  </section>
+
   <footer class="features">
     <div class="feature"><b>🛡️</b><span>Aman<br>&amp; Terpercaya</span></div>
     <div class="feature"><b>⚡</b><span>Cepat<br>&amp; Akurat</span></div>
@@ -432,7 +605,7 @@ body:after{
 </main>
 
 <script>
-/* ===== ELEMEN ===== */
+/* ===== ELEMEN LAMA (TIDAK DIUBAH) ===== */
 const statusIcon   = document.getElementById("statusIcon");
 const statusText   = document.getElementById("statusText");
 const subText      = document.getElementById("subText");
@@ -540,7 +713,7 @@ function getClientMeta(source = "hp_nfc") {
   };
 }
 
-/* ===== FAST FETCH AMAN (tidak melempar error ke console) ===== */
+/* ===== FAST FETCH ===== */
 async function fastFetch(url, opts = {}) {
   try {
     const res = await fetch(url, {
@@ -556,7 +729,7 @@ async function fastFetch(url, opts = {}) {
   }
 }
 
-/* ===== API NFC/RF (tidak auto-loop, hanya saat user klik) ===== */
+/* ===== API NFC/RF ===== */
 async function verifyCard(uid, source) {
   const clientMeta = getClientMeta(source);
   const res = await fastFetch("/api/verify", {
@@ -679,7 +852,7 @@ async function analyzePattern() {
     `range      : ${(d.range || []).join(", ")}`;
 }
 
-/* ===== RF SCANNER (manual, tanpa error) ===== */
+/* ===== RF SCANNER ===== */
 let rfScanActive = false;
 let rfScanTimer  = null;
 
@@ -750,7 +923,7 @@ async function simulateTapToReader() {
 }
 
 /* ============================================================
-   QUAD RF JAMMER — MQTT WebSocket (anti 500, cocok paket data)
+   QUAD RF JAMMER — MQTT WebSocket
    ============================================================ */
 let mqttClient = null;
 let jammerActive = false;
@@ -762,6 +935,7 @@ const TOPIC_STAT = "nitro/jammer/status";
 function mqttConnect() {
   if (typeof mqtt === "undefined") {
     jamResult.textContent = "Library MQTT gagal dimuat.";
+    jdLog("Library MQTT gagal dimuat", "err");
     return;
   }
 
@@ -772,12 +946,14 @@ function mqttConnect() {
 
   mqttClient.on("connect", () => {
     jamResult.textContent = "MQTT terhubung. Menunggu status ESP32...";
+    jdLog("MQTT terhubung", "out");
     mqttClient.subscribe(TOPIC_STAT);
     setTimeout(() => sendJammerCmd("start"), 1000);
   });
 
   mqttClient.on("reconnect", () => {
     jamResult.textContent = "MQTT reconnect...";
+    jdLog("MQTT reconnect...", "err");
   });
 
   mqttClient.on("message", (topic, payload) => {
@@ -785,40 +961,27 @@ function mqttConnect() {
     try {
       const data = JSON.parse(payload.toString());
       jamResult.textContent = JSON.stringify(data, null, 2);
-
-      if (data.active) {
-        jamStatus.textContent = "ACTIVE";
-        jamStatus.className = "green";
-        jamStartBtn.disabled = true;
-        jamStopBtn.disabled = false;
-        jammerActive = true;
-      } else {
-        jamStatus.textContent = "STANDBY";
-        jamStatus.className = "gray";
-        jamStartBtn.disabled = false;
-        jamStopBtn.disabled = true;
-        jammerActive = false;
-      }
-      if (data.mode) {
-        jamMode.textContent = data.mode;
-        jamMode.className = "green";
-        modeBtns.forEach(b => b.classList.toggle("active", b.dataset.mode === data.mode));
-      }
-    } catch (e) {}
+      jdUpdateStatus(data);
+    } catch (e) {
+      jdLog("JSON status invalid: " + e.message, "err");
+    }
   });
 
   mqttClient.on("error", (err) => {
     jamResult.textContent = "MQTT error: " + err.message;
+    jdLog("MQTT error: " + err.message, "err");
   });
 }
 
 function sendJammerCmd(cmd) {
   if (!mqttClient || !mqttClient.connected) {
     jamResult.textContent = "MQTT belum terhubung...";
+    jdLog("Gagal kirim (belum connect): " + cmd, "err");
     return;
   }
   mqttClient.publish(TOPIC_CMD, cmd);
   jamResult.textContent = `Perintah "${cmd}" dikirim ke ESP32`;
+  jdLog("TX → " + cmd, "cmd");
 }
 
 function startJammer() {
@@ -843,9 +1006,215 @@ function setJammerMode(mode) {
   jamMode.className = "green";
   modeBtns.forEach(b => b.classList.toggle("active", b.dataset.mode === mode));
   sendJammerCmd(mode === "?" ? "help" : mode);
+  // sync detail grid
+  document.querySelectorAll("#jdModeGrid .mode-btn").forEach(b => {
+    b.classList.toggle("active", b.dataset.mode === mode);
+  });
 }
 
-/* ===== EVENT LISTENER ===== */
+/* ============================================================
+   JAMMER DETAIL — ELEMEN & LOGIKA BARU
+   ============================================================ */
+const jdOnline   = document.getElementById("jdOnline");
+const jdActive   = document.getElementById("jdActive");
+const jdUptime   = document.getElementById("jdUptime");
+const jdHeap     = document.getElementById("jdHeap");
+const jdRssi     = document.getElementById("jdRssi");
+const jdIp       = document.getElementById("jdIp");
+const jdHopsS    = document.getElementById("jdHopsS");
+const jdTxErr    = document.getElementById("jdTxErr");
+
+const jdChEls = [
+  document.getElementById("jdCh0"),
+  document.getElementById("jdCh1"),
+  document.getElementById("jdCh2"),
+  document.getElementById("jdCh3")
+];
+
+const jdRadioBtns = document.querySelectorAll("#jdRadioRow .jam-radio");
+const jdPowerSelect = document.getElementById("jdPowerSelect");
+const jdPowerBtn    = document.getElementById("jdPowerBtn");
+const jdRateSelect  = document.getElementById("jdRateSelect");
+const jdRateBtn     = document.getElementById("jdRateBtn");
+const jdChIdx       = document.getElementById("jdChIdx");
+const jdChVal       = document.getElementById("jdChVal");
+const jdChBtn       = document.getElementById("jdChBtn");
+const jdChAllVal    = document.getElementById("jdChAllVal");
+const jdChAllBtn    = document.getElementById("jdChAllBtn");
+const jdBurstMs     = document.getElementById("jdBurstMs");
+const jdBurstBtn    = document.getElementById("jdBurstBtn");
+const jdProfileSave = document.getElementById("jdProfileSave");
+const jdProfileLoad = document.getElementById("jdProfileLoad");
+const jdProfileReset= document.getElementById("jdProfileReset");
+const jdModeBtns    = document.querySelectorAll("#jdModeGrid .mode-btn");
+const jdScanBtn     = document.getElementById("jdScanBtn");
+const jdHopsBtn     = document.getElementById("jdHopsBtn");
+const jdPingBtn     = document.getElementById("jdPingBtn");
+const jdLogEl       = document.getElementById("jdLog");
+const jdRawJson     = document.getElementById("jdRawJson");
+
+/* Log helper */
+function jdLog(msg, kind = "cmd") {
+  const now = new Date();
+  const t = now.toTimeString().slice(0, 8);
+  const line = document.createElement("div");
+  line.className = "log-line";
+  line.innerHTML = `<span class="log-time">${t}</span><span class="log-cmd ${kind}">${msg}</span>`;
+  jdLogEl.appendChild(line);
+  // max 50 lines
+  while (jdLogEl.children.length > 50) jdLogEl.removeChild(jdLogEl.firstChild);
+  jdLogEl.scrollTop = jdLogEl.scrollHeight;
+}
+
+/* Update UI dari status JSON */
+function jdUpdateStatus(data) {
+  jdRawJson.textContent = JSON.stringify(data, null, 2);
+
+  jdOnline.textContent = data.online ? "YES" : "NO";
+  jdOnline.className   = data.online ? "green" : "red";
+
+  jdActive.textContent = data.active ? "YES" : "NO";
+  jdActive.className   = data.active ? "green" : "gray";
+
+  jdUptime.textContent = data.uptime_s != null ? data.uptime_s + "s" : "—";
+  jdUptime.className   = "gray";
+
+  jdHeap.textContent   = data.heap != null ? Math.round(data.heap / 1024) + "KB" : "—";
+  jdHeap.className     = data.heap != null && data.heap < 15000 ? "red" : "gray";
+
+  jdRssi.textContent   = data.rssi != null ? data.rssi + "dBm" : "—";
+  jdRssi.className     = "gray";
+
+  jdIp.textContent     = data.ip || "—";
+  jdIp.className       = "gray";
+
+  jdHopsS.textContent  = data.hops_s != null ? data.hops_s : "—";
+  jdHopsS.className    = data.hops_s > 0 ? "green" : "gray";
+
+  jdTxErr.textContent  = data.tx_err != null ? data.tx_err : "—";
+  jdTxErr.className    = data.tx_err > 0 ? "red" : "gray";
+
+  // Channels
+  const chs = data.channels || [];
+  for (let i = 0; i < 4; i++) {
+    const el = jdChEls[i];
+    const val = chs[i];
+    const valEl = el.querySelector(".ch-value");
+    const barEl = el.querySelector(".ch-bar");
+    const radios = data.radios || [];
+    const enabled = data.enabled || [true, true, true, true];
+
+    if (val != null) {
+      valEl.textContent = val;
+      barEl.style.width = Math.min(100, val) + "%";
+    } else {
+      valEl.textContent = "—";
+      barEl.style.width = "0%";
+    }
+
+    const ok = radios[i] !== false;
+    const en = enabled[i] !== false;
+    el.classList.toggle("ok", ok && en);
+    el.classList.toggle("off", !en);
+  }
+
+  // Radio buttons
+  const radios = data.radios || [false, false, false, false];
+  const enabled = data.enabled || [true, true, true, true];
+  jdRadioBtns.forEach((btn, i) => {
+    btn.classList.toggle("ok", radios[i] === true);
+    btn.classList.toggle("fail", radios[i] === false);
+    btn.classList.toggle("disabled", enabled[i] === false);
+  });
+
+  // Sync mode button active
+  if (data.mode) {
+    jdModeBtns.forEach(b => b.classList.toggle("active", b.dataset.mode === data.mode));
+    modeBtns.forEach(b => b.classList.toggle("active", b.dataset.mode === data.mode));
+  }
+}
+
+/* Event listeners — detail */
+jdRadioBtns.forEach(btn => {
+  btn.addEventListener("click", () => {
+    const idx = btn.dataset.idx;
+    const isEnabled = !btn.classList.contains("disabled");
+    sendJammerCmd(`en:${idx}:${isEnabled ? 0 : 1}`);
+    jdLog(`Toggle radio ${idx} → ${isEnabled ? "OFF" : "ON"}`, "out");
+  });
+});
+
+jdPowerBtn.addEventListener("click", () => {
+  const v = jdPowerSelect.value;
+  sendJammerCmd("power:" + v);
+  jdLog("Power → " + v, "out");
+});
+
+jdRateBtn.addEventListener("click", () => {
+  const v = jdRateSelect.value;
+  sendJammerCmd("rate:" + v);
+  jdLog("Rate → " + v, "out");
+});
+
+jdChBtn.addEventListener("click", () => {
+  const idx = parseInt(jdChIdx.value, 10);
+  const val = parseInt(jdChVal.value, 10);
+  if (isNaN(idx) || idx < 0 || idx > 3) { jdLog("Idx harus 0-3", "err"); return; }
+  if (isNaN(val) || val < 1 || val > 100) { jdLog("Val harus 1-100", "err"); return; }
+  sendJammerCmd(`ch:${idx}:${val}`);
+  jdLog(`Channel R${idx} → ${val}`, "out");
+});
+
+jdChAllBtn.addEventListener("click", () => {
+  const val = parseInt(jdChAllVal.value, 10);
+  if (isNaN(val) || val < 1 || val > 100) { jdLog("Val harus 1-100", "err"); return; }
+  sendJammerCmd(`ch:all:${val}`);
+  jdLog(`Channel ALL → ${val}`, "out");
+});
+
+jdBurstBtn.addEventListener("click", () => {
+  const ms = parseInt(jdBurstMs.value, 10);
+  if (isNaN(ms) || ms < 50 || ms > 10000) { jdLog("Burst 50-10000 ms", "err"); return; }
+  sendJammerCmd(`burst:${ms}`);
+  jdLog(`Burst ${ms} ms`, "out");
+});
+
+jdProfileSave.addEventListener("click", () => {
+  sendJammerCmd("profile save");
+  jdLog("Profile save", "out");
+});
+jdProfileLoad.addEventListener("click", () => {
+  sendJammerCmd("profile load");
+  jdLog("Profile load", "out");
+});
+jdProfileReset.addEventListener("click", () => {
+  sendJammerCmd("profile reset");
+  jdLog("Profile reset", "out");
+});
+
+jdModeBtns.forEach(btn => {
+  btn.addEventListener("click", () => {
+    setJammerMode(btn.dataset.mode);
+    jdLog("Mode → " + btn.dataset.mode, "out");
+  });
+});
+
+jdScanBtn.addEventListener("click", () => {
+  sendJammerCmd("scan");
+  jdLog("Scan channel", "out");
+});
+
+jdHopsBtn.addEventListener("click", () => {
+  sendJammerCmd("hops");
+  jdLog("Hops stats", "out");
+});
+
+jdPingBtn.addEventListener("click", () => {
+  sendJammerCmd("ping");
+  jdLog("Ping", "out");
+});
+
+/* ===== EVENT LISTENER LAMA ===== */
 scanBtn.addEventListener("click", startScan);
 openBtn.addEventListener("click", remoteOpen);
 patternBtn.addEventListener("click", analyzePattern);
@@ -863,8 +1232,9 @@ modeBtns.forEach(btn => {
 /* ===== START ===== */
 window.addEventListener("load", () => {
   setState("idle");
-  refreshLists();   // hanya sekali (aman)
-  mqttConnect();    // jammer langsung auto-connect + auto-start
+  refreshLists();
+  mqttConnect();
+  jdLog("Sistem siap", "cmd");
 });
 </script>
 </body>
