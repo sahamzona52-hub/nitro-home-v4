@@ -44,8 +44,17 @@ function buildPattern(clean) {
 }
 
 export default function handler(req, res) {
+  // ===== CORS HEADERS =====
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
   res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
   res.setHeader("Pragma", "no-cache");
+
+  // ===== HANDLE PREFLIGHT OPTIONS =====
+  if (req.method === "OPTIONS") {
+    return res.status(204).end();
+  }
 
   /* ===== GET: status lengkap realtime ===== */
   if (req.method === "GET") {
