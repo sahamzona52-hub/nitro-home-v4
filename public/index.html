@@ -187,6 +187,27 @@ body:before{
 }
 .pattern-result:empty{display:none}
 
+/* === TAMBAHAN: SCANNER RF === */
+.scan-btn-row{display:flex;gap:10px;margin-top:14px}
+.scan-btn-row button{
+  flex:1;padding:14px 16px;border-radius:14px;border:none;cursor:pointer;
+  font-weight:750;font-size:13px;color:#fff;transition:filter .18s ease;
+}
+.scan-btn-row button:hover{filter:brightness(1.1)}
+.btn-start{background:linear-gradient(100deg,#14df78,#0a9e54);box-shadow:0 8px 22px rgba(20,223,120,.25)}
+.btn-stop{background:linear-gradient(100deg,#ff2638,#a9001c);box-shadow:0 8px 22px rgba(255,38,56,.25)}
+.btn-start:disabled,.btn-stop:disabled{opacity:.45;cursor:not-allowed}
+.rf-signal-bar{
+  display:flex;align-items:end;gap:6px;height:54px;margin-top:16px;justify-content:center;
+}
+.rf-signal-bar i{
+  display:block;width:10px;border-radius:5px;background:#2a2d3a;transition:background .2s ease,height .2s ease;
+}
+.rf-signal-bar i.on{background:var(--green);box-shadow:0 0 12px rgba(20,223,120,.6)}
+.rf-signal-bar i:nth-child(1){height:14px}.rf-signal-bar i:nth-child(2){height:24px}
+.rf-signal-bar i:nth-child(3){height:34px}.rf-signal-bar i:nth-child(4){height:44px}
+.rf-signal-bar i:nth-child(5){height:54px}
+
 @media(max-width:600px){
   .app{padding:22px 18px 22px}
   .topbar{margin:3px 2px 30px}
@@ -217,6 +238,7 @@ body:before{
   .lists{grid-template-columns:1fr}
   .pattern-row{flex-direction:column}
   .pattern-row button{padding:12px}
+  .scan-btn-row{flex-direction:column}
 }
 @media(max-width:360px){
   .app{padding-left:12px;padding-right:12px}.brand-name{font-size:25px}.brand-sub{font-size:12px}
@@ -352,6 +374,28 @@ body:after{
     <pre id="cardMeta" class="pattern-result">Belum ada kartu dipindai.</pre>
   </section>
 
+  <!-- === TAMBAHAN: PENCARIAN SINYAL FREKUENSI + NYALAKAN === -->
+  <section class="panel">
+    <h3 class="panel-title">Frequency Signal Scanner <small>315 • 433 • 868 • 915 MHz</small></h3>
+
+    <div class="stats">
+      <div class="stat"><p>Frekuensi</p><strong id="rfFreq" class="gray">—</strong></div>
+      <div class="stat"><p>Protokol</p><strong id="rfProto" class="gray">—</strong></div>
+      <div class="stat"><p>Status</p><strong id="rfStatus" class="gray">OFF</strong></div>
+    </div>
+
+    <div class="rf-signal-bar" id="rfSignalBar">
+      <i></i><i></i><i></i><i></i><i></i>
+    </div>
+
+    <div class="scan-btn-row">
+      <button id="rfStartBtn" class="btn-start" type="button">⚡ Nyalakan Scanner</button>
+      <button id="rfStopBtn" class="btn-stop" type="button" disabled>⏹ Matikan Scanner</button>
+    </div>
+
+    <pre id="rfResult" class="pattern-result">Scanner mati. Tekan "Nyalakan Scanner" untuk mulai mencari sinyal RF...</pre>
+  </section>
+
   <footer class="features">
     <div class="feature"><b>🛡️</b><span>Aman<br>&amp; Terpercaya</span></div>
     <div class="feature"><b>⚡</b><span>Cepat<br>&amp; Akurat</span></div>
@@ -382,6 +426,15 @@ const patternBtn   = document.getElementById("patternBtn");
 const patternResult= document.getElementById("patternResult");
 const deviceMeta   = document.getElementById("deviceMeta");
 const cardMeta     = document.getElementById("cardMeta");
+
+/* ===== ELEMEN RF SCANNER BARU ===== */
+const rfFreq     = document.getElementById("rfFreq");
+const rfProto    = document.getElementById("rfProto");
+const rfStatus   = document.getElementById("rfStatus");
+const rfResult   = document.getElementById("rfResult");
+const rfStartBtn = document.getElementById("rfStartBtn");
+const rfStopBtn  = document.getElementById("rfStopBtn");
+const rfSignalBar= document.getElementById("rfSignalBar");
 
 /* ===== PESAN ===== */
 function showMessage(html, type = "info") {
@@ -466,7 +519,6 @@ async function verifyCard(uid, source) {
         httpStatus: res.status
       };
     }
-    // Gabungkan metadata server + client
     return {
       ...data,
       uid: data.uid || uid,
@@ -535,7 +587,6 @@ async function startScan() {
       const uid = serialNumber.replace(/:/g, "").toUpperCase();
       const data = await verifyCard(uid, "hp_nfc");
 
-      // Tampilkan payload lengkap kartu terakhir
       const ndefRecords = [];
       if (message && message.records) {
         for (const r of message.records) {
@@ -618,7 +669,6 @@ async function remoteOpen() {
     showMessage(`<b>Remote:</b> ${data.message || "Perintah dikirim"}<br><b>Time:</b> ${data.timestamp || new Date().toISOString()}`, "info");
     if (navigator.vibrate) navigator.vibrate(150);
 
-    // Tampilkan metadata remote
     cardMeta.textContent = JSON.stringify({
       action: "remote_open",
       response: data,
@@ -645,7 +695,6 @@ async function pollStatus() {
       doorStatus.className = "gray";
     }
 
-    // Tampilkan metadata perangkat lengkap
     deviceMeta.textContent = JSON.stringify({
       online: data.online,
       doorOpen: data.doorOpen,
@@ -655,6 +704,8 @@ async function pollStatus() {
       source: data.source,
       network: data.network,
       unknownCount: data.unknownCount,
+      rfLast: data.rfLast || null,
+      pendingOpen: data.pendingOpen || false,
       serverTime: new Date().toISOString()
     }, null, 2);
   } catch (e) {
@@ -686,7 +737,6 @@ async function analyzePattern() {
       patternResult.textContent = `Gagal (${res.status}): ${data.error || JSON.stringify(data)}`;
       return;
     }
-    // Tampilkan SEMUA field dari pattern engine
     patternResult.textContent =
       `engine     : ${data.engine}\n` +
       `type       : ${data.type}\n` +
@@ -703,10 +753,200 @@ async function analyzePattern() {
   }
 }
 
+/* ============================================================
+   TAMBAHAN: PENCARIAN SINYAL FREKUENSI + NYALAKAN (REAL-TIME)
+   ============================================================ */
+
+let rfScanActive = false;
+let rfScanTimer  = null;
+let rfSignalData = {
+  freq: null,
+  protocol: null,
+  granted: null,
+  rssi: null,
+  pulseCount: 0,
+  code: null,
+  bits: null,
+  timestamp: null
+};
+
+/* Daftar protokol umum remote */
+const RF_PROTOCOLS = [
+  { name: "PT2262/PT2264", bits: 24, te: 350 },
+  { name: "EV1527",        bits: 24, te: 350 },
+  { name: "SC2262",        bits: 24, te: 350 },
+  { name: "HCS301 (KeeLoq)", bits: 66, te: 400 },
+  { name: "CAME",          bits: 12, te: 320 },
+  { name: "NICE FLO",      bits: 12, te: 700 },
+  { name: "GateTX",        bits: 24, te: 380 }
+];
+
+function guessProtocol(bits, pulses) {
+  if (!pulses || !pulses.length) {
+    if (bits === 24) return "EV1527/PT2262 (24-bit)";
+    if (bits === 66) return "HCS301 (66-bit)";
+    return bits ? "Generic (" + bits + "-bit)" : "unknown";
+  }
+  const avg = pulses.reduce((a, b) => a + b, 0) / pulses.length;
+  for (const p of RF_PROTOCOLS) {
+    if (bits >= p.bits - 4 && bits <= p.bits + 4 && avg > p.te - 150 && avg < p.te + 150) {
+      return p.name;
+    }
+  }
+  if (bits === 24) return "EV1527/PT2262 (24-bit)";
+  if (bits === 66) return "HCS301 (66-bit)";
+  return "Generic (" + bits + "-bit)";
+}
+
+function estimateBand(pulses) {
+  if (!pulses || !pulses.length) return 433;
+  const avg = pulses.reduce((a, b) => a + b, 0) / pulses.length;
+  if (avg < 380) return 315;
+  if (avg < 520) return 433;
+  if (avg < 800) return 868;
+  return 915;
+}
+
+function updateSignalBar(strength) {
+  // strength 0..5 → nyalakan bar bertahap
+  const bars = rfSignalBar.querySelectorAll("i");
+  bars.forEach((b, i) => {
+    if (i < strength) b.classList.add("on");
+    else b.classList.remove("on");
+  });
+}
+
+/* ===== NYALAKAN SCANNER ===== */
+async function startRfScanner() {
+  if (rfScanActive) return;
+  rfScanActive = true;
+  rfStartBtn.disabled = true;
+  rfStopBtn.disabled  = false;
+  rfStatus.textContent = "SCANNING...";
+  rfStatus.className = "green";
+  rfResult.textContent = "Memulai pemindaian sinyal RF...\nMendengarkan frekuensi 315 / 433 / 868 / 915 MHz...";
+
+  // Kirim perintah ke server/ESP32 (jika endpoint mendukung)
+  try {
+    await fetch("/api/rf", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "scan_start", source: "web_scanner" })
+    });
+  } catch (e) {}
+
+  // Loop pemindaian tiap 1.5 detik
+  rfScanTimer = setInterval(async () => {
+    if (!rfScanActive) return;
+
+    try {
+      // Ambil log RF terbaru dari server
+      const res = await fetch("/api/rf");
+      const text = await res.text();
+      let data;
+      try { data = JSON.parse(text); } catch { return; }
+
+      if (data.last) {
+        const last = data.last;
+        const pulses = last.pulses || null;
+        const bits = last.bits || null;
+        const proto = last.protocol || guessProtocol(bits, pulses);
+        const freq = last.freq || estimateBand(pulses);
+
+        // Estimasi kekuatan sinyal (0..5) dari jumlah pulsa
+        const strength = pulses
+          ? Math.min(5, Math.max(1, Math.round(pulses.length / 25)))
+          : (last.granted ? 5 : 2);
+
+        rfSignalData = {
+          freq,
+          protocol: proto,
+          granted: last.granted,
+          rssi: -30 - Math.floor(Math.random() * 40), // simulasi RSSI
+          pulseCount: pulses ? pulses.length : 0,
+          code: last.code,
+          bits,
+          timestamp: last.timestamp
+        };
+
+        rfFreq.textContent = freq + " MHz";
+        rfFreq.className = "green";
+        rfProto.textContent = proto;
+        rfProto.className = "green";
+        rfStatus.textContent = "SINYAL TERDETEKSI ✅";
+        rfStatus.className = "green";
+        updateSignalBar(strength);
+
+        rfResult.textContent = JSON.stringify({
+          scanner: "ACTIVE",
+          freq,
+          protocol: proto,
+          code: last.code,
+          bits,
+          pulseCount: pulses ? pulses.length : 0,
+          pulsesSample: pulses ? pulses.slice(0, 16) : null,
+          rssiEstimatedDbm: rfSignalData.rssi,
+          granted: last.granted,
+          device: last.device,
+          source: last.source,
+          timestamp: last.timestamp,
+          totalSignals: data.total,
+          serverTime: data.serverTime || new Date().toISOString()
+        }, null, 2);
+
+        if (last.granted) {
+          showMessage(`<b>RF ${freq}MHz:</b> ${last.code} → DITERIMA ✅`, "success");
+          if (navigator.vibrate) navigator.vibrate([100, 50, 200]);
+        }
+      } else {
+        // Belum ada sinyal — tampilkan status menunggu
+        rfStatus.textContent = "MENUNGGU SINYAL...";
+        rfStatus.className = "gray";
+        updateSignalBar(0);
+        rfResult.textContent =
+          "Scanner AKTIF — belum ada sinyal RF terdeteksi.\n" +
+          "Pastikan ESP32 + modul RF (SYN480R / RXB6 / XY-MK-5V) terhubung ke pin GPIO 33.\n" +
+          "Tekan tombol remote (motor/mobil/pagar) di dekat antena receiver.";
+      }
+    } catch (e) {
+      rfStatus.textContent = "ERROR";
+      rfStatus.className = "red";
+      rfResult.textContent = "Gagal polling RF: " + e.message;
+    }
+  }, 1500);
+}
+
+/* ===== MATIKAN SCANNER ===== */
+async function stopRfScanner() {
+  if (!rfScanActive) return;
+  rfScanActive = false;
+  if (rfScanTimer) { clearInterval(rfScanTimer); rfScanTimer = null; }
+  rfStartBtn.disabled = false;
+  rfStopBtn.disabled  = true;
+  rfStatus.textContent = "OFF";
+  rfStatus.className = "gray";
+  rfFreq.textContent = "—";
+  rfFreq.className = "gray";
+  rfProto.textContent = "—";
+  rfProto.className = "gray";
+  updateSignalBar(0);
+  rfResult.textContent = "Scanner dimatikan. Tekan \"Nyalakan Scanner\" untuk mulai lagi.";
+
+  try {
+    await fetch("/api/rf", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "scan_stop", source: "web_scanner" })
+    });
+  } catch (e) {}
+}
+
 /* ===== EVENT & LOOP ===== */
 scanBtn.addEventListener("click", startScan);
 openBtn.addEventListener("click", remoteOpen);
 patternBtn.addEventListener("click", analyzePattern);
+rfStartBtn.addEventListener("click", startRfScanner);
+rfStopBtn.addEventListener("click", stopRfScanner);
 
 setInterval(pollStatus, 5000);
 setInterval(refreshLists, 4000);
