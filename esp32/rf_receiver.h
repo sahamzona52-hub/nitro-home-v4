@@ -3,7 +3,7 @@
 
 #define RF_PIN 33
 #define RF_MAX_PULSES 128
-#define RF_MIN_PULSES 24
+#define RF_MIN_PULSES 20
 
 struct RfFrame {
   uint32_t code;
@@ -38,27 +38,15 @@ static void detectProtocol(RfFrame &f) {
   for (uint16_t i = 0; i < f.pulseCount; i++) avg += f.pulseWidths[i];
   if (f.pulseCount) avg /= f.pulseCount;
 
-  if (f.bits >= 22 && f.bits <= 26 && avg >= 250 && avg <= 450) {
-    strcpy(f.protocol, "EV1527/PT2262");
-    f.freq = 433;
-  } else if (f.bits >= 64 && f.bits <= 68 && avg >= 300 && avg <= 500) {
-    strcpy(f.protocol, "HCS301");
-    f.freq = 433;
-  } else if (f.bits >= 10 && f.bits <= 14 && avg >= 280 && avg <= 380) {
-    strcpy(f.protocol, "CAME");
-    f.freq = 433;
-  } else if (f.bits >= 10 && f.bits <= 14 && avg >= 600 && avg <= 800) {
-    strcpy(f.protocol, "NICE_FLO");
-    f.freq = 433;
-  } else {
-    strcpy(f.protocol, "Generic");
-    f.freq = 433;
-  }
+  if (f.bits >= 22 && f.bits <= 26 && avg >= 250 && avg <= 450) { strcpy(f.protocol, "EV1527/PT2262"); f.freq = 433; }
+  else if (f.bits >= 64 && f.bits <= 68 && avg >= 300 && avg <= 500) { strcpy(f.protocol, "HCS301"); f.freq = 433; }
+  else if (f.bits >= 10 && f.bits <= 14 && avg >= 280 && avg <= 380) { strcpy(f.protocol, "CAME"); f.freq = 433; }
+  else if (f.bits >= 10 && f.bits <= 14 && avg >= 600 && avg <= 800) { strcpy(f.protocol, "NICE_FLO"); f.freq = 433; }
+  else { strcpy(f.protocol, "Generic"); f.freq = 433; }
 }
 
 bool rfAvailable(RfFrame &f) {
   if (rfPulseCount < RF_MIN_PULSES) return false;
-
   noInterrupts();
   f.pulseCount = rfPulseCount;
   f.durationUs = 0;
