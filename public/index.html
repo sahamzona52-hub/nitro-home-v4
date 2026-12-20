@@ -4,7 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#08080d">
-<title>NITRO — Home Access v12.1</title>
+<title>NITRO — Home Access v12.2</title>
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
 <style>
 :root{
   --bg:#07080d;--surface:#11121b;--surface2:#0c0d14;--red:#ff2638;
@@ -31,7 +32,6 @@ body:before{
 }
 .app{position:relative;z-index:1;width:min(100%,820px);margin:auto;padding:28px 30px 26px}
 
-/* === TOPBAR === */
 .topbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:4px 8px 40px}
 .brand{display:flex;align-items:center;gap:17px;min-width:0}
 .logo{
@@ -47,7 +47,6 @@ body:before{
 .version{padding:11px 17px;border:1px solid var(--stroke);border-radius:30px;color:#c5cad4;background:rgba(255,255,255,.035);font-size:17px}
 .icon-btn{width:56px;height:56px;border:1px solid var(--stroke);border-radius:17px;color:#fff;background:#11131c;font-size:27px;cursor:pointer}
 
-/* === HERO === */
 .hero{
   position:relative;overflow:hidden;min-height:160px;padding:28px 32px;border:1px solid rgba(255,48,68,.55);border-radius:29px;
   display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:27px;
@@ -72,7 +71,6 @@ body:before{
 }
 .nfc-symbol:after{content:"";position:absolute;inset:-7px;border:1px solid rgba(255,40,60,.24);border-radius:50%;animation:ringExpand 2.3s ease-out infinite}
 
-/* === SCANNER === */
 .scanner{
   min-height:650px;padding:48px 26px 34px;border-radius:30px;position:relative;overflow:hidden;text-align:center;
   border:1px solid rgba(255,255,255,.18);
@@ -106,7 +104,6 @@ body:before{
 .scanner h3 .red{color:#ff3548}
 .scan-hint{position:relative;margin:0 auto;max-width:500px;color:#aab1c1;font-size:clamp(16px,2.8vw,22px);line-height:1.55}
 
-/* === ACTIONS === */
 .actions{display:grid;gap:20px;margin:28px 10px 24px}
 .action{
   width:100%;min-height:110px;border:1px solid rgba(255,255,255,.13);border-radius:25px;color:white;
@@ -125,7 +122,6 @@ body:before{
   transform:skewX(-22deg);animation:buttonShine 5.5s ease-in-out infinite;
 }
 
-/* === STATUS === */
 .status{
   display:flex;align-items:center;gap:24px;min-height:132px;padding:22px 34px;border-radius:27px;
   border:1px solid rgba(255,255,255,.12);background:linear-gradient(110deg,#111720,#0d1018);
@@ -144,7 +140,6 @@ body:before{
 .message.error{background:rgba(255,30,50,.12);border:1px solid rgba(255,40,60,.45);color:#ffc0c6}
 .message.success{background:rgba(20,220,115,.1);border:1px solid rgba(20,220,115,.35);color:#a5f5c9}
 
-/* === FEATURES === */
 .features{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:28px;padding:27px 12px 18px;border-top:1px solid rgba(255,255,255,.1)}
 .feature{display:flex;align-items:center;justify-content:center;gap:13px;color:#b6bdcc;font-size:17px;line-height:1.35}
 .feature+.feature{border-left:1px solid rgba(255,255,255,.15)}
@@ -153,7 +148,6 @@ body:before{
 .feature:nth-child(3) b{animation-delay:.7s}
 .bottom-glow{height:4px;margin:10px -30px -26px;background:linear-gradient(90deg,transparent,#ff1b35 10%,#ff1b35 90%,transparent);box-shadow:0 0 18px #ff1b35}
 
-/* === PANEL & STATISTIK === */
 .panel{
   margin-top:26px;padding:22px 24px;border-radius:24px;
   border:1px solid rgba(255,255,255,.12);
@@ -184,7 +178,6 @@ body:before{
 .pattern-result{margin:14px 0 0;padding:14px;border-radius:14px;min-height:44px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.1);font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;line-height:1.6;color:#aeb6c7;white-space:pre-wrap;overflow-x:auto}
 .pattern-result:empty{display:none}
 
-/* === SCANNER RF === */
 .scan-btn-row{display:flex;gap:10px;margin-top:14px}
 .scan-btn-row button{flex:1;padding:14px 16px;border-radius:14px;border:none;cursor:pointer;font-weight:750;font-size:13px;color:#fff;transition:filter .18s ease}
 .scan-btn-row button:hover{filter:brightness(1.1)}
@@ -198,7 +191,6 @@ body:before{
 .rf-signal-bar i:nth-child(3){height:34px}.rf-signal-bar i:nth-child(4){height:44px}
 .rf-signal-bar i:nth-child(5){height:54px}
 
-/* === MODE BUTTONS JAMMER === */
 .mode-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
 .mode-btn{padding:12px 6px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:#cbd2e1;font-size:12px;font-weight:700;cursor:pointer;transition:.15s}
 .mode-btn:hover{background:rgba(255,255,255,.09)}
@@ -243,7 +235,6 @@ body:before{
   .feature{font-size:10px}.feature b{font-size:19px}
 }
 
-/* === MOTION === */
 body:after{
   content:"";position:fixed;inset:-35%;z-index:0;pointer-events:none;
   background:radial-gradient(circle,rgba(255,24,48,.075) 0,transparent 38%);
@@ -274,19 +265,17 @@ body:after{
 <body>
 <main class="app">
 
-  <!-- TOPBAR -->
   <header class="topbar">
     <div class="brand">
       <div class="logo" aria-hidden="true">N</div>
       <div><p class="brand-name">NITRO</p><p class="brand-sub">HOME ACCESS</p></div>
     </div>
     <div class="head-right">
-      <span class="version">v12.1</span>
-      <button class="icon-btn" type="button" aria-label="Pengaturan" onclick="showMessage('Semua API tersambung real-time.','info')">⚙</button>
+      <span class="version">v12.2</span>
+      <button class="icon-btn" type="button" aria-label="Pengaturan" onclick="showMessage('Semua sistem aktif real-time.','info')">⚙</button>
     </div>
   </header>
 
-  <!-- HERO -->
   <section class="hero">
     <div>
       <h2>Smart <span>NFC Access</span></h2>
@@ -295,7 +284,6 @@ body:after{
     <div class="nfc-symbol" aria-hidden="true">)))</div>
   </section>
 
-  <!-- SCANNER -->
   <section class="scanner" aria-live="polite">
     <div class="scan-stage" id="scanRing">
       <div class="radar"></div>
@@ -308,7 +296,6 @@ body:after{
     <p class="scan-hint" id="scanHint">Tempelkan HP/kartu NFC ke belakang HP ini<br>atau tap HP ke reader NITRO (lihat panel NFC)</p>
   </section>
 
-  <!-- ACTIONS -->
   <section class="actions">
     <button class="action scan-btn" id="scanButton" type="button">
       <span class="btn-icon">◉</span><span id="scanButtonText">Aktifkan Mode NFC HP</span>
@@ -319,7 +306,6 @@ body:after{
     </button>
   </section>
 
-  <!-- STATUS -->
   <section class="status">
     <div class="status-check" id="statusIcon">✓</div>
     <div class="status-copy">
@@ -331,7 +317,6 @@ body:after{
 
   <div id="resultBox" class="message" role="status" aria-live="polite"></div>
 
-  <!-- STATISTIK & DAFTAR KARTU -->
   <section class="panel">
     <h3 class="panel-title">Ringkasan Kartu <small>Otomatis Terpisah</small></h3>
     <div class="stats">
@@ -351,7 +336,6 @@ body:after{
     </div>
   </section>
 
-  <!-- PATTERN ENGINE -->
   <section class="panel">
     <h3 class="panel-title">Pattern Engine <small>UID Brute Smarter</small></h3>
     <div class="pattern-row">
@@ -361,19 +345,16 @@ body:after{
     <pre id="patternResult" class="pattern-result"></pre>
   </section>
 
-  <!-- DATA PERANGKAT -->
   <section class="panel">
     <h3 class="panel-title">Data Lengkap Perangkat <small>Metadata Akurat</small></h3>
     <pre id="deviceMeta" class="pattern-result">Memuat data perangkat...</pre>
   </section>
 
-  <!-- KARTU TERAKHIR -->
   <section class="panel">
     <h3 class="panel-title">Data Lengkap Kartu Terakhir <small>Full Payload</small></h3>
     <pre id="cardMeta" class="pattern-result">Belum ada kartu dipindai.</pre>
   </section>
 
-  <!-- FREQUENCY SIGNAL SCANNER -->
   <section class="panel">
     <h3 class="panel-title">Frequency Signal Scanner <small>315 • 433 • 868 • 915 MHz</small></h3>
     <div class="stats">
@@ -389,7 +370,6 @@ body:after{
     <pre id="rfResult" class="pattern-result">Scanner mati. Tekan "Nyalakan Scanner" untuk mulai mencari sinyal RF...</pre>
   </section>
 
-  <!-- REGISTER REMOTE RF -->
   <section class="panel">
     <h3 class="panel-title">Register Remote RF <small>Motor • Mobil • Pagar</small></h3>
     <div class="pattern-row">
@@ -401,7 +381,6 @@ body:after{
     <pre id="regResult" class="pattern-result">Belum ada remote terdaftar.</pre>
   </section>
 
-  <!-- TAP HP KE READER NITRO -->
   <section class="panel">
     <h3 class="panel-title">Tap HP ke Reader NITRO <small>NFC 13.56 MHz • UID C97F2F12</small></h3>
     <div class="stats">
@@ -416,11 +395,9 @@ body:after{
     <pre id="tapResult" class="pattern-result">Tekan "Simulasi Tap ke Reader" atau tempelkan kartu NFC ke belakang HP.</pre>
   </section>
 
-  <!-- ========================================================= -->
-  <!-- QUAD RF JAMMER CONTROLLER (TERHUBUNG KE ESP32 .ino)       -->
-  <!-- ========================================================= -->
+  <!-- QUAD RF JAMMER CONTROLLER (MQTT) -->
   <section class="panel">
-    <h3 class="panel-title">Quad RF Jammer Controller <small>4× nRF24 • ESP32 HSPI + VSPI</small></h3>
+    <h3 class="panel-title">Quad RF Jammer Controller <small>4× nRF24 • ESP32 HSPI + VSPI • MQTT</small></h3>
     <div class="stats">
       <div class="stat"><p>Status Jammer</p><strong id="jamStatus" class="gray">STANDBY</strong></div>
       <div class="stat"><p>Mode Aktif</p><strong id="jamMode" class="gray">r</strong></div>
@@ -443,8 +420,7 @@ body:after{
       <button class="mode-btn" data-mode="?" type="button">? • Help</button>
     </div>
 
-    <pre id="jamResult" class="pattern-result">Jammer standby. Tekan "Start Jammer" untuk mengaktifkan 4 modul nRF24.
-Perintah dikirim via API /api/jammer → Serial ESP32 (quad_rf_jammer_controller.ino).</pre>
+    <pre id="jamResult" class="pattern-result">Menghubungkan MQTT...</pre>
   </section>
 
   <footer class="features">
@@ -499,7 +475,6 @@ const tapUidInput = document.getElementById("tapUidInput");
 const tapBtn      = document.getElementById("tapBtn");
 const tapResult   = document.getElementById("tapResult");
 
-/* JAMMER ELEMEN */
 const jamStatus   = document.getElementById("jamStatus");
 const jamMode     = document.getElementById("jamMode");
 const jamStartBtn = document.getElementById("jamStartBtn");
@@ -546,7 +521,6 @@ function setState(state) {
   }
 }
 
-/* ===== HELPER: INFO PERANGKAT ===== */
 function getClientMeta(source = "hp_nfc") {
   const ua = navigator.userAgent || "unknown";
   const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection || null;
@@ -566,60 +540,48 @@ function getClientMeta(source = "hp_nfc") {
   };
 }
 
-/* ===== FAST FETCH ===== */
+/* ===== FAST FETCH AMAN (tidak melempar error ke console) ===== */
 async function fastFetch(url, opts = {}) {
-  const res = await fetch(url, {
-    cache: "no-store",
-    ...opts,
-    headers: { "Content-Type": "application/json", ...(opts.headers || {}) }
-  });
-  const text = await res.text();
-  try { return { ok: res.ok, status: res.status, data: JSON.parse(text) }; }
-  catch { return { ok: res.ok, status: res.status, data: null, raw: text.slice(0, 200) }; }
-}
-
-/* ===== API: VERIFY ===== */
-async function verifyCard(uid, source) {
-  const clientMeta = getClientMeta(source);
   try {
-    const res = await fastFetch("/api/verify", {
-      method: "POST",
-      body: JSON.stringify({ uid, source, meta: clientMeta })
+    const res = await fetch(url, {
+      cache: "no-store",
+      ...opts,
+      headers: { "Content-Type": "application/json", ...(opts.headers || {}) }
     });
-    if (!res.data) {
-      return { granted: false, uid, source, message: `Server error (${res.status}): bukan JSON`, raw: res.raw, meta: clientMeta, httpStatus: res.status };
-    }
-    return { ...res.data, uid: res.data.uid || uid, source: res.data.source || source, httpStatus: res.status, meta: { ...clientMeta, ...(res.data.meta || {}) } };
+    const text = await res.text();
+    try { return { ok: res.ok, status: res.status, data: JSON.parse(text) }; }
+    catch { return { ok: res.ok, status: res.status, data: null, raw: text.slice(0, 200) }; }
   } catch (e) {
-    return { granted: false, uid, source, message: "Gagal konek: " + e.message, meta: clientMeta };
+    return { ok: false, status: 0, data: null, raw: e.message };
   }
 }
 
-/* ===== API: REFRESH LISTS ===== */
+/* ===== API NFC/RF (tidak auto-loop, hanya saat user klik) ===== */
+async function verifyCard(uid, source) {
+  const clientMeta = getClientMeta(source);
+  const res = await fastFetch("/api/verify", {
+    method: "POST",
+    body: JSON.stringify({ uid, source, meta: clientMeta })
+  });
+  if (!res.data) {
+    return { granted: false, uid, source, message: `Offline (${res.status}): ${res.raw || "-"}`, meta: clientMeta };
+  }
+  return { ...res.data, uid: res.data.uid || uid, source: res.data.source || source, meta: { ...clientMeta, ...(res.data.meta || {}) } };
+}
+
 async function refreshLists() {
-  try {
-    const res = await fastFetch("/api/cards");
-    if (!res.data) return;
-    const reg = res.data.registered || [];
-    const unk = res.data.unknown || [];
-    regCount.textContent = reg.length;
-    unknownCount.textContent = unk.length;
-
-    registeredList.innerHTML = reg.length
-      ? reg.map(c => {
-          const name = c.name ? ` (${c.name})` : "";
-          const time = c.addedAt ? ` · ${new Date(c.addedAt).toLocaleString()}` : "";
-          return `<li>• ${c.uid}${name}${time}</li>`;
-        }).join("")
-      : `<li class="empty">Kosong</li>`;
-
-    unknownList.innerHTML = unk.length
-      ? unk.map(c => {
-          const time = c.detectedAt ? ` · ${new Date(c.detectedAt).toLocaleString()}` : "";
-          return `<li>• ${c.uid}${time}</li>`;
-        }).join("")
-      : `<li class="empty">Kosong</li>`;
-  } catch (e) {}
+  const res = await fastFetch("/api/cards");
+  if (!res.data) return;
+  const reg = res.data.registered || [];
+  const unk = res.data.unknown || [];
+  regCount.textContent = reg.length;
+  unknownCount.textContent = unk.length;
+  registeredList.innerHTML = reg.length
+    ? reg.map(c => `<li>• ${c.uid}${c.name ? ` (${c.name})` : ""}</li>`).join("")
+    : `<li class="empty">Kosong</li>`;
+  unknownList.innerHTML = unk.length
+    ? unk.map(c => `<li>• ${c.uid}</li>`).join("")
+    : `<li class="empty">Kosong</li>`;
 }
 
 /* ===== SCAN NFC ===== */
@@ -642,39 +604,22 @@ async function startScan() {
       const uid = serialNumber.replace(/:/g, "").toUpperCase();
       const data = await verifyCard(uid, "hp_nfc");
 
-      const ndefRecords = [];
-      if (message && message.records) {
-        for (const r of message.records) {
-          ndefRecords.push({
-            recordType: r.recordType,
-            mediaType: r.mediaType || null,
-            id: r.id || null,
-            encoding: r.encoding || null,
-            lang: r.lang || null,
-            dataLength: r.data ? r.data.byteLength : 0
-          });
-        }
-      }
-
       cardMeta.textContent = JSON.stringify({
         uid,
         granted: data.granted,
-        category: data.category || (data.granted ? "registered" : "unknown"),
         message: data.message,
         source: data.source,
-        httpStatus: data.httpStatus || 200,
-        timestamp: data.timestamp || new Date().toISOString(),
-        ndefRecords,
+        timestamp: new Date().toISOString(),
         meta: data.meta
       }, null, 2);
 
       if (data.granted) {
         setState("granted");
-        showMessage(`<b>UID:</b> ${uid}<br><b>Kategori:</b> TERDAFTAR ✅<br><b>Status:</b> ${data.message}`, "success");
+        showMessage(`<b>UID:</b> ${uid}<br><b>Status:</b> ${data.message}`, "success");
         if (navigator.vibrate) navigator.vibrate([100, 50, 200]);
       } else {
         setState("denied");
-        showMessage(`<b>UID:</b> ${uid}<br><b>Kategori:</b> TIDAK TERDAFTAR ❌<br><b>Status:</b> ${data.message}`, "error");
+        showMessage(`<b>UID:</b> ${uid}<br><b>Status:</b> ${data.message}`, "error");
         if (navigator.vibrate) navigator.vibrate(300);
         await fastFetch("/api/cards", {
           method: "POST",
@@ -705,52 +650,13 @@ async function startScan() {
 /* ===== REMOTE OPEN ===== */
 async function remoteOpen() {
   const clientMeta = getClientMeta("hp_remote");
-  try {
-    const res = await fastFetch("/api/device", {
-      method: "POST",
-      body: JSON.stringify({ action: "open", source: "hp_remote", network: clientMeta.connectionType || "4g", meta: clientMeta })
-    });
-    const data = res.data || { message: "Perintah dikirim" };
-    showMessage(`<b>Remote:</b> ${data.message || "Perintah dikirim"}<br><b>Time:</b> ${data.timestamp || new Date().toISOString()}`, "info");
-    if (navigator.vibrate) navigator.vibrate(150);
-    cardMeta.textContent = JSON.stringify({ action: "remote_open", response: data, clientMeta }, null, 2);
-  } catch (err) {
-    showMessage("Gagal mengirim: " + err.message, "error");
-  }
-}
-
-/* ===== POLL STATUS PINTU + DEVICE ===== */
-async function pollStatus() {
-  try {
-    const res = await fastFetch("/api/device");
-    if (!res.data) return;
-    const data = res.data;
-
-    if (data.online) {
-      doorStatus.textContent = data.doorOpen ? "TERBUKA" : "TERTUTUP";
-      doorStatus.className = data.doorOpen ? "green" : "gray";
-    } else {
-      doorStatus.textContent = "OFFLINE";
-      doorStatus.className = "gray";
-    }
-
-    deviceMeta.textContent = JSON.stringify({
-      online: data.online,
-      doorOpen: data.doorOpen,
-      lastSeen: data.lastSeen,
-      lastUid: data.lastUid,
-      lastAction: data.lastAction,
-      source: data.source || data.lastSource,
-      network: data.network,
-      unknownCount: data.unknownCount,
-      rfLast: data.rfLast || null,
-      pendingOpen: data.pendingOpen || false,
-      history: data.history || [],
-      serverTime: data.serverTime || new Date().toISOString()
-    }, null, 2);
-  } catch (e) {
-    deviceMeta.textContent = "Gagal mengambil metadata perangkat: " + e.message;
-  }
+  const res = await fastFetch("/api/device", {
+    method: "POST",
+    body: JSON.stringify({ action: "open", source: "hp_remote", network: clientMeta.connectionType || "4g", meta: clientMeta })
+  });
+  const data = res.data || { message: "Offline" };
+  showMessage(`<b>Remote:</b> ${data.message || "Perintah dikirim"}<br><b>Time:</b> ${new Date().toISOString()}`, "info");
+  if (navigator.vibrate) navigator.vibrate(150);
 }
 
 /* ===== PATTERN ENGINE ===== */
@@ -759,69 +665,23 @@ async function analyzePattern() {
   if (!raw) { patternResult.textContent = "Masukkan UID dulu."; return; }
   const uids = raw.split(/[\s,]+/).filter(Boolean);
   if (uids.length > 5) { patternResult.textContent = "Maksimal 5 UID."; return; }
-  try {
-    const res = await fastFetch("/api/pattern", {
-      method: "POST",
-      body: JSON.stringify({ uids, count: 16 })
-    });
-    if (!res.data) { patternResult.textContent = `Server error (${res.status}): ${res.raw}`; return; }
-    if (!res.ok) { patternResult.textContent = `Gagal (${res.status}): ${res.data.error || JSON.stringify(res.data)}`; return; }
-    const d = res.data;
-    patternResult.textContent =
-      `engine     : ${d.engine}\n` +
-      `type       : ${d.type}\n` +
-      `name       : ${d.name}\n` +
-      `start_uid  : ${d.start_uid}\n` +
-      `end_uid    : ${d.end_uid}\n` +
-      `step       : ${d.step}\n` +
-      `bitmask    : ${d.bitmask ?? "-"}\n` +
-      `range_size : ${d.range_size}\n` +
-      `samples    : ${(d.samples || []).join(", ")}\n` +
-      `range      : ${(d.range || []).join(", ")}`;
-  } catch (e) {
-    patternResult.textContent = "Gagal menganalisis: " + e.message;
-  }
+  const res = await fastFetch("/api/pattern", {
+    method: "POST",
+    body: JSON.stringify({ uids, count: 16 })
+  });
+  if (!res.data) { patternResult.textContent = `Offline (${res.status}): ${res.raw || "-"}`; return; }
+  const d = res.data;
+  patternResult.textContent =
+    `engine     : ${d.engine}\n` +
+    `type       : ${d.type}\n` +
+    `name       : ${d.name}\n` +
+    `samples    : ${(d.samples || []).join(", ")}\n` +
+    `range      : ${(d.range || []).join(", ")}`;
 }
 
-/* ============================================================
-   RF SCANNER REAL-TIME CEPAT 100ms + REGISTER + RELAY
-   ============================================================ */
+/* ===== RF SCANNER (manual, tanpa error) ===== */
 let rfScanActive = false;
 let rfScanTimer  = null;
-
-const RF_PROTOCOLS = [
-  { name: "PT2262/PT2264", bits: 24, te: 350 },
-  { name: "EV1527",        bits: 24, te: 350 },
-  { name: "SC2262",        bits: 24, te: 350 },
-  { name: "HCS301 (KeeLoq)", bits: 66, te: 400 },
-  { name: "CAME",          bits: 12, te: 320 },
-  { name: "NICE FLO",      bits: 12, te: 700 },
-  { name: "GateTX",        bits: 24, te: 380 }
-];
-
-function guessProtocol(bits, pulses) {
-  if (!pulses || !pulses.length) {
-    if (bits === 24) return "EV1527/PT2262 (24-bit)";
-    if (bits === 66) return "HCS301 (66-bit)";
-    return bits ? "Generic (" + bits + "-bit)" : "unknown";
-  }
-  const avg = pulses.reduce((a, b) => a + b, 0) / pulses.length;
-  for (const p of RF_PROTOCOLS) {
-    if (bits >= p.bits - 4 && bits <= p.bits + 4 && avg > p.te - 150 && avg < p.te + 150) return p.name;
-  }
-  if (bits === 24) return "EV1527/PT2262 (24-bit)";
-  if (bits === 66) return "HCS301 (66-bit)";
-  return "Generic (" + bits + "-bit)";
-}
-
-function estimateBand(pulses) {
-  if (!pulses || !pulses.length) return 433;
-  const avg = pulses.reduce((a, b) => a + b, 0) / pulses.length;
-  if (avg < 380) return 315;
-  if (avg < 520) return 433;
-  if (avg < 800) return 868;
-  return 915;
-}
 
 function updateSignalBar(strength) {
   const bars = rfSignalBar.querySelectorAll("i");
@@ -835,79 +695,25 @@ async function startRfScanner() {
   rfStopBtn.disabled  = false;
   rfStatus.textContent = "SCANNING...";
   rfStatus.className = "green";
-  rfResult.textContent = "Memindai sinyal RF...\nTekan remote sekali di dekat antena ESP32 (GPIO 33).";
-
-  try {
-    await fastFetch("/api/rf", { method: "POST", body: JSON.stringify({ action: "scan_start", source: "web_scanner" }) });
-  } catch (e) {}
+  rfResult.textContent = "Memindai sinyal RF...";
+  await fastFetch("/api/rf", { method: "POST", body: JSON.stringify({ action: "scan_start", source: "web_scanner" }) });
 
   rfScanTimer = setInterval(async () => {
     if (!rfScanActive) return;
-    try {
-      const res = await fastFetch("/api/rf");
-      const data = res.data;
-      if (!data) return;
-
-      if (data.last) {
-        const last = data.last;
-        const pulses = last.pulses || null;
-        const bits = last.bits || null;
-        const proto = last.protocol || guessProtocol(bits, pulses);
-        const freq = last.freq || estimateBand(pulses);
-        const strength = pulses ? Math.min(5, Math.max(1, Math.round(pulses.length / 10))) : (last.granted ? 5 : 2);
-
-        rfFreq.textContent = freq + " MHz"; rfFreq.className = "green";
-        rfProto.textContent = proto; rfProto.className = "green";
-        rfStatus.textContent = last.granted ? "DITERIMA ✅" : "TERDETEKSI ❌";
-        rfStatus.className = last.granted ? "green" : "red";
-        updateSignalBar(strength);
-
-        rfResult.textContent = JSON.stringify({
-          scanner: "ACTIVE",
-          freq,
-          protocol: proto,
-          code: last.code,
-          bits,
-          pulseCount: pulses ? pulses.length : 0,
-          pulsesSample: pulses ? pulses.slice(0, 16) : null,
-          granted: last.granted,
-          relayTrigger: last.granted ? "RELAY AKTIF — motor/mobil nyala" : "Belum diizinkan",
-          device: last.device,
-          source: last.source,
-          timestamp: last.timestamp,
-          totalSignals: data.total,
-          registered: data.registered || [],
-          unknown: data.unknown || [],
-          serverTime: data.serverTime || new Date().toISOString()
-        }, null, 2);
-
-        if (!last.granted && last.code) {
-          regFreq.value = freq;
-          regCode.value = last.code;
-        }
-
-        if (last.granted) {
-          showMessage(`<b>RF ${freq}MHz:</b> ${last.code} → DITERIMA ✅<br><b>Relay:</b> Motor/Mobil MENYALA 🔥`, "success");
-          if (navigator.vibrate) navigator.vibrate([100, 50, 200]);
-        } else {
-          showMessage(`<b>RF ${freq}MHz:</b> ${last.code} → TERDETEKSI ❌<br>Tekan <b>Daftarkan</b> lalu klik remote lagi.`, "error");
-          if (navigator.vibrate) navigator.vibrate(300);
-        }
-      } else {
-        rfStatus.textContent = "MENUNGGU SINYAL...";
-        rfStatus.className = "gray";
-        updateSignalBar(0);
-        rfResult.textContent =
-          "Scanner AKTIF — belum ada sinyal RF terdeteksi.\n" +
-          "Pastikan ESP32 + modul RF (SYN480R / RXB6 / XY-MK-5V) terhubung ke GPIO 33.\n" +
-          "Tekan tombol remote (motor/mobil/pagar) di dekat antena.";
-      }
-    } catch (e) {
-      rfStatus.textContent = "ERROR";
-      rfStatus.className = "red";
-      rfResult.textContent = "Gagal polling RF: " + e.message;
+    const res = await fastFetch("/api/rf");
+    const data = res.data;
+    if (!data) return;
+    if (data.last) {
+      rfFreq.textContent = (data.last.freq || 433) + " MHz";
+      rfProto.textContent = data.last.protocol || "Generic";
+      rfStatus.textContent = data.last.granted ? "DITERIMA ✅" : "TERDETEKSI ❌";
+      updateSignalBar(3);
+      rfResult.textContent = JSON.stringify(data.last, null, 2);
+    } else {
+      rfStatus.textContent = "MENUNGGU SINYAL...";
+      updateSignalBar(0);
     }
-  }, 100);
+  }, 500);
 }
 
 async function stopRfScanner() {
@@ -917,14 +723,8 @@ async function stopRfScanner() {
   rfStartBtn.disabled = false;
   rfStopBtn.disabled  = true;
   rfStatus.textContent = "OFF"; rfStatus.className = "gray";
-  rfFreq.textContent = "—"; rfFreq.className = "gray";
-  rfProto.textContent = "—"; rfProto.className = "gray";
   updateSignalBar(0);
-  rfResult.textContent = "Scanner dimatikan. Tekan \"Nyalakan Scanner\" untuk mulai lagi.";
-
-  try {
-    await fastFetch("/api/rf", { method: "POST", body: JSON.stringify({ action: "scan_stop", source: "web_scanner" }) });
-  } catch (e) {}
+  await fastFetch("/api/rf", { method: "POST", body: JSON.stringify({ action: "scan_stop", source: "web_scanner" }) });
 }
 
 async function registerRf() {
@@ -932,166 +732,120 @@ async function registerRf() {
   const code = regCode.value.trim();
   const name = regName.value.trim() || "Remote Baru";
   if (!freq || !code) { regResult.textContent = "Frekuensi & kode wajib diisi."; return; }
-  try {
-    const res = await fastFetch("/api/rf", { method: "POST", body: JSON.stringify({ action: "register", freq, code, name }) });
-    if (!res.data) { regResult.textContent = "Server error: " + res.raw; return; }
-    regResult.textContent = JSON.stringify(res.data, null, 2);
-    showMessage(`<b>Remote baru:</b> ${freq}MHz ${code} → TERDAFTAR ✅<br>Sekarang klik remote untuk menyalakan motor/mobil.`, "success");
-    if (navigator.vibrate) navigator.vibrate([100, 50, 200]);
-  } catch (e) {
-    regResult.textContent = "Gagal daftar: " + e.message;
-  }
+  const res = await fastFetch("/api/rf", { method: "POST", body: JSON.stringify({ action: "register", freq, code, name }) });
+  regResult.textContent = res.data ? JSON.stringify(res.data, null, 2) : "Offline";
 }
 
-async function refreshRegistered() {
-  try {
-    const res = await fastFetch("/api/rf");
-    if (!res.data) return;
-    regResult.textContent = JSON.stringify({
-      registered: res.data.registered || [],
-      unknown: res.data.unknown || [],
-      scannerActive: res.data.scannerActive,
-      totalSignals: res.data.total,
-      last: res.data.last,
-      lastUpdate: res.data.lastUpdate,
-      serverTime: res.data.serverTime
-    }, null, 2);
-  } catch (e) {}
-}
-
-/* ===== TAP HP KE READER NITRO ===== */
+/* ===== TAP READER ===== */
 async function simulateTapToReader() {
   const uid = (tapUidInput.value || "C97F2F12").replace(/[^0-9A-Fa-f]/g, "").toUpperCase();
   if (!uid) { tapResult.textContent = "UID kosong."; return; }
-
-  tapMode.textContent = "TAP";
-  tapMode.className = "green";
-  tapStatus.textContent = "MENGIRIM...";
-  tapStatus.className = "gray";
-
+  tapMode.textContent = "TAP"; tapMode.className = "green";
   const data = await verifyCard(uid, "tap_reader");
-  tapUid.textContent = uid;
-  tapUid.className = "mono green";
-
-  const payload = {
-    tapMode: "HP ke Reader NITRO (HCE/UID)",
-    uid,
-    granted: data.granted,
-    category: data.category || (data.granted ? "registered" : "unknown"),
-    message: data.message,
-    source: data.source,
-    timestamp: data.timestamp || new Date().toISOString(),
-    meta: data.meta,
-    readerNote: "Reader NITRO membaca UID C97F2F12; relay terbuka jika granted."
-  };
-
-  tapResult.textContent = JSON.stringify(payload, null, 2);
-
-  if (data.granted) {
-    tapStatus.textContent = "DITERIMA ✅";
-    tapStatus.className = "green";
-    setState("granted");
-    showMessage(`<b>Tap Reader NITRO:</b> UID ${uid} → DITERIMA ✅<br><b>Relay:</b> Pintu/Motor TERBUKA`, "success");
-    if (navigator.vibrate) navigator.vibrate([100, 50, 200]);
-  } else {
-    tapStatus.textContent = "DITOLAK ❌";
-    tapStatus.className = "red";
-    setState("denied");
-    showMessage(`<b>Tap Reader NITRO:</b> UID ${uid} → DITOLAK ❌<br>Daftarkan kartu dulu di panel Ringkasan Kartu.`, "error");
-    if (navigator.vibrate) navigator.vibrate(300);
-  }
+  tapUid.textContent = uid; tapUid.className = "mono green";
+  tapStatus.textContent = data.granted ? "DITERIMA ✅" : "DITOLAK ❌";
+  tapStatus.className = data.granted ? "green" : "red";
+  tapResult.textContent = JSON.stringify(data, null, 2);
+  setState(data.granted ? "granted" : "denied");
 }
 
 /* ============================================================
-   QUAD RF JAMMER CONTROLLER — TERHUBUNG KE quad_rf_jammer_controller.ino
+   QUAD RF JAMMER — MQTT WebSocket (anti 500, cocok paket data)
    ============================================================ */
+let mqttClient = null;
 let jammerActive = false;
 
-async function sendJammerCommand(action, mode = null) {
-  try {
-    const res = await fastFetch("/api/jammer", {
-      method: "POST",
-      body: JSON.stringify({ action, mode, source: "web_jammer" })
-    });
-    if (!res.data) {
-      jamResult.textContent = `Server error (${res.status}): ${res.raw || "bukan JSON"}`;
-      return null;
-    }
-    jamResult.textContent = JSON.stringify(res.data, null, 2);
-    return res.data;
-  } catch (e) {
-    jamResult.textContent = "Gagal menghubungi API /api/jammer: " + e.message;
-    return null;
-  }
-}
+const MQTT_WS    = "wss://broker.hivemq.com:8884/mqtt";
+const TOPIC_CMD  = "nitro/jammer/cmd";
+const TOPIC_STAT = "nitro/jammer/status";
 
-async function startJammer() {
-  jammerActive = true;
-  jamStartBtn.disabled = true;
-  jamStopBtn.disabled  = false;
-  jamStatus.textContent = "ACTIVE";
-  jamStatus.className = "green";
-
-  const res = await sendJammerCommand("start");
-  showMessage(
-    `<b>Quad RF Jammer:</b> START dikirim ke ESP32<br><b>Perintah:</b> "start" via Serial`,
-    "success"
-  );
-  if (navigator.vibrate) navigator.vibrate([100, 50, 200]);
-}
-
-async function stopJammer() {
-  jammerActive = false;
-  jamStartBtn.disabled = false;
-  jamStopBtn.disabled  = true;
-  jamStatus.textContent = "STANDBY";
-  jamStatus.className = "gray";
-
-  await sendJammerCommand("stop");
-  showMessage(`<b>Quad RF Jammer:</b> STOP dikirim ke ESP32<br><b>Perintah:</b> "stop" via Serial`, "info");
-}
-
-async function setJammerMode(mode) {
-  jamMode.textContent = mode;
-  jamMode.className = "green";
-
-  modeBtns.forEach(b => b.classList.toggle("active", b.dataset.mode === mode));
-
-  if (mode === "?") {
-    await sendJammerCommand("help");
+function mqttConnect() {
+  if (typeof mqtt === "undefined") {
+    jamResult.textContent = "Library MQTT gagal dimuat.";
     return;
   }
 
-  await sendJammerCommand("mode", mode);
-  showMessage(`<b>Mode Jammer:</b> ${mode} dikirim ke ESP32`, "info");
+  mqttClient = mqtt.connect(MQTT_WS, {
+    reconnectPeriod: 3000,
+    connectTimeout: 8000
+  });
+
+  mqttClient.on("connect", () => {
+    jamResult.textContent = "MQTT terhubung. Menunggu status ESP32...";
+    mqttClient.subscribe(TOPIC_STAT);
+    setTimeout(() => sendJammerCmd("start"), 1000);
+  });
+
+  mqttClient.on("reconnect", () => {
+    jamResult.textContent = "MQTT reconnect...";
+  });
+
+  mqttClient.on("message", (topic, payload) => {
+    if (topic !== TOPIC_STAT) return;
+    try {
+      const data = JSON.parse(payload.toString());
+      jamResult.textContent = JSON.stringify(data, null, 2);
+
+      if (data.active) {
+        jamStatus.textContent = "ACTIVE";
+        jamStatus.className = "green";
+        jamStartBtn.disabled = true;
+        jamStopBtn.disabled = false;
+        jammerActive = true;
+      } else {
+        jamStatus.textContent = "STANDBY";
+        jamStatus.className = "gray";
+        jamStartBtn.disabled = false;
+        jamStopBtn.disabled = true;
+        jammerActive = false;
+      }
+      if (data.mode) {
+        jamMode.textContent = data.mode;
+        jamMode.className = "green";
+        modeBtns.forEach(b => b.classList.toggle("active", b.dataset.mode === data.mode));
+      }
+    } catch (e) {}
+  });
+
+  mqttClient.on("error", (err) => {
+    jamResult.textContent = "MQTT error: " + err.message;
+  });
 }
 
-async function pollJammer() {
-  try {
-    const res = await fastFetch("/api/jammer");
-    const data = res.data;
-    if (!data) return;
-
-    if (data.active) {
-      jamStatus.textContent = "ACTIVE";
-      jamStatus.className = "green";
-      jamStartBtn.disabled = true;
-      jamStopBtn.disabled  = false;
-    } else {
-      jamStatus.textContent = "STANDBY";
-      jamStatus.className = "gray";
-      jamStartBtn.disabled = false;
-      jamStopBtn.disabled  = true;
-    }
-
-    if (data.mode) {
-      jamMode.textContent = data.mode;
-      jamMode.className = "green";
-    }
-  } catch (e) {}
+function sendJammerCmd(cmd) {
+  if (!mqttClient || !mqttClient.connected) {
+    jamResult.textContent = "MQTT belum terhubung...";
+    return;
+  }
+  mqttClient.publish(TOPIC_CMD, cmd);
+  jamResult.textContent = `Perintah "${cmd}" dikirim ke ESP32`;
 }
 
-/* ===== EVENT & LOOP REAL-TIME ===== */
+function startJammer() {
+  sendJammerCmd("start");
+  jamStartBtn.disabled = true;
+  jamStopBtn.disabled = false;
+  jamStatus.textContent = "ACTIVE";
+  jamStatus.className = "green";
+  if (navigator.vibrate) navigator.vibrate([100, 50, 200]);
+}
+
+function stopJammer() {
+  sendJammerCmd("stop");
+  jamStartBtn.disabled = false;
+  jamStopBtn.disabled = true;
+  jamStatus.textContent = "STANDBY";
+  jamStatus.className = "gray";
+}
+
+function setJammerMode(mode) {
+  jamMode.textContent = mode;
+  jamMode.className = "green";
+  modeBtns.forEach(b => b.classList.toggle("active", b.dataset.mode === mode));
+  sendJammerCmd(mode === "?" ? "help" : mode);
+}
+
+/* ===== EVENT LISTENER ===== */
 scanBtn.addEventListener("click", startScan);
 openBtn.addEventListener("click", remoteOpen);
 patternBtn.addEventListener("click", analyzePattern);
@@ -1106,15 +860,12 @@ modeBtns.forEach(btn => {
   btn.addEventListener("click", () => setJammerMode(btn.dataset.mode));
 });
 
-setInterval(pollStatus, 1000);
-setInterval(refreshLists, 1500);
-setInterval(refreshRegistered, 2000);
-setInterval(pollJammer, 1200);
-
-pollStatus();
-refreshLists();
-refreshRegistered();
-pollJammer();
+/* ===== START ===== */
+window.addEventListener("load", () => {
+  setState("idle");
+  refreshLists();   // hanya sekali (aman)
+  mqttConnect();    // jammer langsung auto-connect + auto-start
+});
 </script>
 </body>
 </html>
