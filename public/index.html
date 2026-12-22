@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#08080d">
-<title>NITRO — Home Access v14.0</title>
+<title>NITRO — Home Access v15.0</title>
 <link rel="icon" href="https://i.top4top.io/p_4007rxjhk1.png">
 <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
 <style>
@@ -517,7 +517,7 @@ body:after{
       </div>
     </div>
     <div class="head-right">
-      <span class="version">v14.0</span>
+      <span class="version">v15.0</span>
       <button class="icon-btn" type="button" aria-label="Pengaturan" onclick="showMessage('Semua sistem aktif real-time.','info')">⚙</button>
     </div>
   </header>
@@ -625,6 +625,42 @@ body:after{
       <button id="regBtn" type="button">Daftarkan</button>
     </div>
     <pre id="regResult" class="pattern-result">Belum ada remote terdaftar.</pre>
+  </section>
+
+  <!-- ===== PANEL BARU: REMOTE DUPLICATOR ON/OFF ===== -->
+  <section class="panel" id="remoteDuplicatorPanel">
+    <h3 class="panel-title">Remote Duplicator <small>Clone • ON/OFF • Universal</small></h3>
+    <div class="stats">
+      <div class="stat"><p>Total Remote</p><strong id="dupTotal" class="green">0</strong></div>
+      <div class="stat"><p>Total Clone</p><strong id="dupClones" class="green">0</strong></div>
+      <div class="stat"><p>Mode Duplikat</p><strong id="dupMode" class="gray">OFF</strong></div>
+    </div>
+    <div class="scan-btn-row">
+      <button id="dupOnBtn" class="btn-start" type="button">🟢 ON Duplikat</button>
+      <button id="dupOffBtn" class="btn-stop" type="button" disabled>🔴 OFF Duplikat</button>
+    </div>
+    <div class="pattern-row" style="margin-top:14px">
+      <input id="dupSource" placeholder="Nama remote sumber (mis. Remote Motor Honda Beat)" />
+      <input id="dupTarget" placeholder="Nama remote hasil clone" />
+      <button id="dupBtn" type="button">Clone</button>
+    </div>
+    <div class="scan-btn-row">
+      <button id="dupAllBtn" type="button" class="btn-start" style="background:linear-gradient(100deg,#0799f4,#0064ed)">Clone Semua</button>
+      <button id="dupLibBtn" type="button" class="btn-start" style="background:linear-gradient(100deg,#f59e0b,#b45309)">Load Library</button>
+    </div>
+    <div class="scan-btn-row">
+      <button id="dupSearchBtn" type="button" class="btn-start" style="background:linear-gradient(100deg,#8b5cf6,#5b21b6)">Cari Remote</button>
+      <button id="dupRefreshBtn" type="button" class="btn-start" style="background:linear-gradient(100deg,#16c9ed,#0a7bb3)">Refresh</button>
+    </div>
+    <div class="pattern-row" style="margin-top:14px">
+      <input id="dupQuery" placeholder="Kata kunci: honda / avanza / pagar / ac / tv" />
+      <button id="dupQueryBtn" type="button">Cari</button>
+    </div>
+    <pre id="dupResult" class="pattern-result">Duplikat OFF. Tekan "ON Duplikat" lalu pilih remote yang akan di-clone.</pre>
+    <div class="list-card ok" style="margin-top:14px">
+      <h4>Remote Terdaftar (Live)</h4>
+      <ul id="dupList"><li class="empty">Memuat...</li></ul>
+    </div>
   </section>
 
   <section class="panel">
@@ -1429,12 +1465,116 @@ modeBtns.forEach(btn => {
   btn.addEventListener("click", () => setJammerMode(btn.dataset.mode));
 });
 
+/* ============================================================
+   REMOTE DUPLICATOR ON/OFF — TAMBAHAN v15.0
+   ============================================================ */
+const dupTotal   = document.getElementById("dupTotal");
+const dupClones  = document.getElementById("dupClones");
+const dupMode    = document.getElementById("dupMode");
+const dupOnBtn   = document.getElementById("dupOnBtn");
+const dupOffBtn  = document.getElementById("dupOffBtn");
+const dupSource  = document.getElementById("dupSource");
+const dupTarget  = document.getElementById("dupTarget");
+const dupBtn     = document.getElementById("dupBtn");
+const dupAllBtn  = document.getElementById("dupAllBtn");
+const dupLibBtn  = document.getElementById("dupLibBtn");
+const dupSearchBtn = document.getElementById("dupSearchBtn");
+const dupRefreshBtn = document.getElementById("dupRefreshBtn");
+const dupQuery   = document.getElementById("dupQuery");
+const dupQueryBtn= document.getElementById("dupQueryBtn");
+const dupResult  = document.getElementById("dupResult");
+const dupList    = document.getElementById("dupList");
+
+let duplicatorOn = false;
+
+async function dupFetchState() {
+  const res = await fastFetch("/api/rf");
+  if (!res.data) return null;
+  const reg = res.data.registered || [];
+  dupTotal.textContent = reg.length;
+  dupClones.textContent = (res.data.stats && res.data.stats.clones) || 0;
+  dupList.innerHTML = reg.length
+    ? reg.slice(-50).map(r => `<li>• ${r.name} — ${r.freq}MHz ${r.code}${r.brand ? ` [${r.brand}]` : ""}${r.type ? ` (${r.type})` : ""}${r.source === "clone" ? " 🧬" : ""}</li>`).join("")
+    : `<li class="empty">Kosong</li>`;
+  return res.data;
+}
+
+async function dupOn() {
+  duplicatorOn = true;
+  dupMode.textContent = "ON";
+  dupMode.className = "green";
+  dupOnBtn.disabled = true;
+  dupOffBtn.disabled = false;
+  dupResult.textContent = "Duplikat ON. Pilih remote sumber lalu tekan Clone.";
+  await dupFetchState();
+}
+
+async function dupOff() {
+  duplicatorOn = false;
+  dupMode.textContent = "OFF";
+  dupMode.className = "gray";
+  dupOnBtn.disabled = false;
+  dupOffBtn.disabled = true;
+  dupResult.textContent = "Duplikat OFF.";
+}
+
+async function dupClone() {
+  if (!duplicatorOn) { dupResult.textContent = "Tekan ON Duplikat dulu."; return; }
+  const srcName = dupSource.value.trim();
+  const tgtName = dupTarget.value.trim() || (srcName + " (Clone)");
+  if (!srcName) { dupResult.textContent = "Isi nama remote sumber."; return; }
+  const res = await fastFetch("/api/rf", {
+    method: "POST",
+    body: JSON.stringify({ action: "clone_by_name", name: srcName, targetName: tgtName })
+  });
+  dupResult.textContent = res.data ? JSON.stringify(res.data, null, 2) : "Offline";
+  await dupFetchState();
+}
+
+async function dupCloneAll() {
+  if (!duplicatorOn) { dupResult.textContent = "Tekan ON Duplikat dulu."; return; }
+  const res = await fastFetch("/api/rf", {
+    method: "POST",
+    body: JSON.stringify({ action: "clone_all", newName: " (Clone)" })
+  });
+  dupResult.textContent = res.data ? JSON.stringify(res.data, null, 2) : "Offline";
+  await dupFetchState();
+}
+
+async function dupLoadLibrary() {
+  const res = await fastFetch("/api/rf", {
+    method: "POST",
+    body: JSON.stringify({ action: "library" })
+  });
+  dupResult.textContent = res.data ? JSON.stringify(res.data, null, 2).slice(0, 4000) : "Offline";
+  await dupFetchState();
+}
+
+async function dupSearch() {
+  const q = dupQuery.value.trim();
+  const res = await fastFetch("/api/rf", {
+    method: "POST",
+    body: JSON.stringify({ action: "search", name: q })
+  });
+  dupResult.textContent = res.data ? JSON.stringify(res.data, null, 2).slice(0, 4000) : "Offline";
+}
+
+dupOnBtn.addEventListener("click", dupOn);
+dupOffBtn.addEventListener("click", dupOff);
+dupBtn.addEventListener("click", dupClone);
+dupAllBtn.addEventListener("click", dupCloneAll);
+dupLibBtn.addEventListener("click", dupLoadLibrary);
+dupSearchBtn.addEventListener("click", dupSearch);
+dupRefreshBtn.addEventListener("click", dupFetchState);
+dupQueryBtn.addEventListener("click", dupSearch);
+
 /* ===== START ===== */
 window.addEventListener("load", () => {
   setState("idle");
   refreshLists();
   mqttConnect();
   jdLog("Sistem siap", "cmd");
+  dupFetchState();
 });
 </script>
 </body>
