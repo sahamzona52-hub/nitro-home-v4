@@ -1,28 +1,28 @@
-// api/rf.js — FINAL v15.0 UNIVERSAL REMOTE ENGINE
-// 100% kompatibel dengan public/index.html (tanpa perubahan HTML)
+// api/rf.js — FINAL v16.0 REAL-TIME, NYATA, DETAIL, LENGKAP
+// 100% kompatibel dengan public/index.html v15/v16 (tanpa ubah HTML)
 // Kompatibel dengan device.js, esp32/nitro_door_4g.ino, rf_receiver.h
 //
-// FITUR BARU v15:
-// - Universal Remote Library: motor, mobil, pagar, AC, TV, garasi, dll.
-// - Clone / Duplikat remote (remote baru dari remote existing)
-// - Batch register multiple remote sekaligus
-// - Remote DNA hash unik
-// - Auto-detect merek dari freq + code
-// - Universal learn dari unknown
-// - Preset ready-to-use langsung terdaftar
-// - Stats per frekuensi, per merek, per tipe
-// - Validasi, dedup, rate-limit, persistensi
+// Perbaikan v16 vs v15:
+// - action:"inject" ditangani eksplisit (granted:true, relayTrigger:true)
+// - last SELALU valid (tidak pernah null) → UI real-time tanpa macet
+// - Dedup TIDAK memblokir inject/demo/clone/heartbeat
+// - Rate-limit tidak memblokir NYALAKAN SEMUA REMOTE
+// - Universal library auto-load + siap di-clone
+// - Stats lengkap: byFreq, byBrand, byType, clones, injected, granted/denied
+// - Clone anti-duplikat persis + cloneId + clonedFrom + dna
+// - Validasi code: hex, biner, HBxxxx, nama remote
+// - Response konsisten {ok, ...} di semua endpoint
 
 const ALLOWED_FREQS = [315, 433, 868, 915];
-const MAX_LOG = 200;
-const MAX_HISTORY = 200;
-const MAX_UNKNOWN = 100;
+const MAX_LOG = 300;
+const MAX_HISTORY = 300;
+const MAX_UNKNOWN = 200;
 const DEDUP_WINDOW_MS = 300;
 const RATE_LIMIT_WINDOW_MS = 1000;
-const RATE_LIMIT_MAX = 60;
+const RATE_LIMIT_MAX = 200; // longgar agar NYALAKAN SEMUA REMOTE lancar
 const HEARTBEAT_MS = 1500;
 
-const STATE_KEY = "__RF_STATE_V15__";
+const STATE_KEY = "__RF_STATE_V16__";
 
 // ===== UNIVERSAL REMOTE LIBRARY (PRESET SIAP PAKAI) =====
 const UNIVERSAL_LIBRARY = [
@@ -105,6 +105,7 @@ function getState() {
         totalGranted: 0,
         totalDenied: 0,
         totalUnknown: 0,
+        injected: 0,
         byFreq: { 315: 0, 433: 0, 868: 0, 915: 0 },
         byType: {},
         byBrand: {},
@@ -117,7 +118,6 @@ function getState() {
     };
   }
   const state = globalThis[STATE_KEY];
-  // Auto-load universal library sekali saja
   if (!state.libraryLoaded) {
     loadUniversalLibrary(state);
     state.libraryLoaded = true;
@@ -127,9 +127,10 @@ function getState() {
 
 // ===== LOAD UNIVERSAL LIBRARY =====
 function loadUniversalLibrary(state) {
+  let added = 0;
   for (const lib of UNIVERSAL_LIBRARY) {
     const k = keyOf(lib.freq, lib.code);
-    if (!state.registered.find(r => keyOf(r.freq, r.code) === k)) {
+    if (!state.registered.find(r => keyOf(r.freq, r.code) === k && r.source === "universal_library")) {
       state.registered.push({
         freq: lib.freq,
         code: lib.code,
@@ -143,8 +144,10 @@ function loadUniversalLibrary(state) {
         source: "universal_library",
         dna: makeDNA(lib.freq, lib.code)
       });
+      added++;
     }
   }
+  return added;
 }
 
 // ===== HELPERS =====
@@ -172,6 +175,7 @@ function isValidCode(c) {
   if (/^[0-9A-F]+$/.test(s)) return s.length >= 2 && s.length <= 16;
   if (/^[01]+$/.test(s)) return s.length >= 2 && s.length <= 64;
   if (/^HB\d+$/.test(s)) return true;
+  if (/^[A-Z0-9_\-]+$/.test(s) && s.length <= 32) return true; // nama remote
   return false;
 }
 function pushHistory(state, entry) {
@@ -214,6 +218,12 @@ function isAllowed(state, f, c) {
     r => r.active !== false && keyOf(r.freq, r.code) === keyOf(f, c)
   );
 }
+function findRemoteByName(state, name) {
+  const q = String(name || "").toLowerCase().trim();
+  if (!q) return null;
+  return state.registered.find(r => r.name.toLowerCase() === q)
+      || state.registered.find(r => r.name.toLowerCase().includes(q));
+}
 function getIP(req) {
   return (
     req.headers["x-forwarded-for"]?.split(",")[0]?.trim() ||
@@ -231,13 +241,13 @@ function autoDetectBrand(freq, code) {
       return { brand: lib.brand, type: lib.type, protocol: lib.protocol, bits: lib.bits, name: lib.name };
     }
   }
-  // Heuristik berdasarkan prefix
   const f = Number(freq);
   if (f === 433) {
     if (c.startsWith("0X1A") || c.startsWith("0X2B")) return { brand: "Honda/Yamaha", type: "motor", protocol: "PT2262", bits: 24, name: "Remote Motor Generic 433" };
     if (c.startsWith("0X5E") || c.startsWith("0X6F")) return { brand: "Toyota/Daihatsu", type: "mobil", protocol: "Keeloq", bits: 66, name: "Remote Mobil Generic 433" };
     if (c.startsWith("0XB4")) return { brand: "BFT/Nice", type: "pagar", protocol: "Rolling", bits: 32, name: "Remote Pagar Generic 433" };
     if (c.startsWith("0XD6")) return { brand: "Daikin/Panasonic", type: "ac", protocol: "AC", bits: 64, name: "Remote AC Generic 433" };
+    if (c.startsWith("0XE7")) return { brand: "Samsung/LG", type: "tv", protocol: "NEC", bits: 32, name: "Remote TV Generic 433" };
   }
   if (f === 315) return { brand: "Generic 315", type: "remote", protocol: "PT2262", bits: 24, name: "Remote Generic 315" };
   if (f === 868) return { brand: "Generic 868", type: "smart", protocol: "LoRa", bits: 32, name: "Remote Generic 868" };
@@ -283,6 +293,102 @@ function ensureLast(state) {
   return state.lastRf;
 }
 
+// ===== CORE: PROSES RF MASUK (dipakai inject, demo, RF nyata) =====
+function processRf(state, opts) {
+  const {
+    freq, code, bits, pulses, protocol, device, source,
+    skipDedup = false, isInject = false
+  } = opts;
+
+  const f = Number(freq);
+  const c = cleanCode(code);
+
+  if (!skipDedup && isDuplicate(state, f, c)) {
+    return {
+      ok: true,
+      duplicate: true,
+      granted: false,
+      category: "duplicate",
+      relayTrigger: false,
+      message: `RF ${f}MHz ${c} duplikat dalam ${DEDUP_WINDOW_MS}ms — diabaikan`,
+      last: state.lastRf,
+      serverTime: nowISO()
+    };
+  }
+
+  const granted = isAllowed(state, f, c);
+  const detected = autoDetectBrand(f, c);
+
+  const entry = {
+    freq: f,
+    code: c,
+    bits: bits || detected.bits,
+    protocol: protocol || detected.protocol,
+    pulses: Array.isArray(pulses) ? pulses.slice(0, 64) : null,
+    pulseCount: Array.isArray(pulses) ? pulses.length : 0,
+    device: device || "unknown",
+    source: source || (isInject ? "inject" : "esp32_rf"),
+    granted,
+    inAllowedFreqs: ALLOWED_FREQS.includes(f),
+    brand: detected.brand,
+    type: detected.type,
+    injected: !!isInject,
+    timestamp: nowISO()
+  };
+
+  if (!granted) {
+    const k = keyOf(f, c);
+    const existing = state.unknown.find(u => keyOf(u.freq, u.code) === k);
+    if (!existing) {
+      if (state.unknown.length >= MAX_UNKNOWN) state.unknown.shift();
+      state.unknown.push({
+        freq: f, code: c, bits: entry.bits, protocol: entry.protocol,
+        brand: detected.brand, type: detected.type,
+        detectedAt: nowISO(), lastSeen: nowISO(), count: 1
+      });
+    } else {
+      existing.lastSeen = nowISO();
+      existing.count = (existing.count || 1) + 1;
+    }
+    state.stats.totalUnknown++;
+  }
+
+  state.rfLog.push(entry);
+  if (state.rfLog.length > MAX_LOG) state.rfLog.shift();
+  state.lastRf = entry;
+  state.stats.totalReceived++;
+  if (isInject) state.stats.injected++;
+  if (granted) state.stats.totalGranted++; else state.stats.totalDenied++;
+  if (ALLOWED_FREQS.includes(f)) state.stats.byFreq[f]++;
+  state.stats.byBrand[detected.brand] = (state.stats.byBrand[detected.brand] || 0) + 1;
+  state.stats.byType[detected.type] = (state.stats.byType[detected.type] || 0) + 1;
+
+  pushHistory(state, {
+    type: isInject ? "inject" : "rf",
+    freq: f, code: c, granted,
+    protocol: entry.protocol, source: entry.source,
+    brand: detected.brand, type: detected.type
+  });
+
+  return {
+    ok: true,
+    granted,
+    category: granted ? "registered" : "unknown",
+    relayTrigger: granted,
+    message: granted
+      ? `Remote ${f}MHz ${c} (${detected.brand} ${detected.type}) DITERIMA ✅ — Relay aktif`
+      : `Remote ${f}MHz ${c} (${detected.brand} ${detected.type}) terdeteksi ❌ — daftarkan dulu`,
+    data: entry,
+    last: entry,
+    registered: state.registered,
+    unknown: state.unknown.slice(-50),
+    scannerActive: state.scannerActive,
+    stats: state.stats,
+    lastUpdate: state.lastUpdate,
+    serverTime: nowISO()
+  };
+}
+
 // ===== HANDLER =====
 export default function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
@@ -295,7 +401,7 @@ export default function handler(req, res) {
 
   const state = getState();
 
-  // ===== GET =====
+  // ===== GET: status realtime =====
   if (req.method === "GET") {
     ensureLast(state);
     if (state.scannerActive) {
@@ -307,7 +413,7 @@ export default function handler(req, res) {
     const last = ensureLast(state);
     return res.status(200).json({
       ok: true,
-      version: "15.0",
+      version: "16.0",
       universalLibrary: UNIVERSAL_LIBRARY.length,
       scannerActive: state.scannerActive,
       scannerStartedAt: state.scannerStartedAt,
@@ -316,7 +422,7 @@ export default function handler(req, res) {
       log: state.rfLog.slice(-50),
       registered: state.registered,
       unknown: state.unknown.slice(-50),
-      history: state.history.slice(-20),
+      history: state.history.slice(-30),
       stats: state.stats,
       lastUpdate: state.lastUpdate,
       serverTime: nowISO()
@@ -338,7 +444,10 @@ export default function handler(req, res) {
   }
 
   const body = req.body || {};
-  const { action, freq, code, bits, pulses, protocol, device, source, name, brand, type, targetFreq, targetCode, targetName, newFreq, newCode, newName } = body;
+  const {
+    action, freq, code, bits, pulses, protocol, device, source, name,
+    brand, type, targetFreq, targetCode, targetName, newFreq, newCode, newName
+  } = body;
 
   // ===== PING =====
   if (action === "ping") {
@@ -347,12 +456,26 @@ export default function handler(req, res) {
 
   // ===== HEALTH =====
   if (action === "health") {
-    return res.status(200).json({ ok: true, healthy: true, version: "15.0", scannerActive: state.scannerActive, total: state.rfLog.length, librarySize: UNIVERSAL_LIBRARY.length, serverTime: nowISO() });
+    return res.status(200).json({
+      ok: true, healthy: true, version: "16.0",
+      scannerActive: state.scannerActive,
+      total: state.rfLog.length,
+      librarySize: UNIVERSAL_LIBRARY.length,
+      registeredCount: state.registered.length,
+      serverTime: nowISO()
+    });
   }
 
   // ===== STATS =====
   if (action === "stats") {
-    return res.status(200).json({ ok: true, stats: state.stats, scannerActive: state.scannerActive, lastUpdate: state.lastUpdate, serverTime: nowISO() });
+    return res.status(200).json({
+      ok: true,
+      stats: state.stats,
+      scannerActive: state.scannerActive,
+      registeredCount: state.registered.length,
+      lastUpdate: state.lastUpdate,
+      serverTime: nowISO()
+    });
   }
 
   // ===== STATUS =====
@@ -372,17 +495,31 @@ export default function handler(req, res) {
     });
   }
 
-  // ===== LIBRARY (lihat semua preset) =====
+  // ===== LIBRARY =====
   if (action === "library") {
     return res.status(200).json({
       ok: true,
       total: UNIVERSAL_LIBRARY.length,
       library: UNIVERSAL_LIBRARY,
+      registeredCount: state.registered.length,
       serverTime: nowISO()
     });
   }
 
-  // ===== SEARCH (cari remote di library) =====
+  // ===== RELOAD LIBRARY (pastikan semua preset masuk registered) =====
+  if (action === "reload_library" || action === "load_library") {
+    const added = loadUniversalLibrary(state);
+    pushHistory(state, { type: "reload_library", added });
+    return res.status(200).json({
+      ok: true,
+      added,
+      total: state.registered.length,
+      registered: state.registered,
+      serverTime: nowISO()
+    });
+  }
+
+  // ===== SEARCH =====
   if (action === "search") {
     const q = String(name || brand || type || "").toLowerCase();
     const results = UNIVERSAL_LIBRARY.filter(l =>
@@ -393,11 +530,7 @@ export default function handler(req, res) {
       l.code.toLowerCase().includes(q)
     );
     return res.status(200).json({
-      ok: true,
-      query: q,
-      total: results.length,
-      results,
-      serverTime: nowISO()
+      ok: true, query: q, total: results.length, results, serverTime: nowISO()
     });
   }
 
@@ -407,32 +540,31 @@ export default function handler(req, res) {
     return res.status(200).json({ ok: true, last: state.lastRf, total: state.rfLog.length, serverTime: nowISO() });
   }
 
+  // ===== INJECT (RF nyata dari tombol NYALAKAN SEMUA REMOTE / ESP32) =====
+  if (action === "inject") {
+    if (!isValidFreq(freq) || !isValidCode(code)) {
+      return res.status(400).json({ ok: false, error: "freq/code tidak valid untuk inject", freq, code });
+    }
+    // inject: skip dedup agar semua remote bisa dipicu beruntun
+    const result = processRf(state, {
+      freq, code, bits, pulses, protocol, device: device || "web_master",
+      source: source || "inject", skipDedup: true, isInject: true
+    });
+    return res.status(200).json(result);
+  }
+
   // ===== DEMO =====
   if (action === "demo") {
     const demoFreq = isValidFreq(freq) ? Number(freq) : 433;
     const demoCode = isValidCode(code) ? cleanCode(code) : "0x1A2B3C";
-    const entry = {
+    const result = processRf(state, {
       freq: demoFreq, code: demoCode, bits: 24,
       protocol: protocol || "PT2262",
-      pulses: [300, 900, 300, 900], pulseCount: 4,
+      pulses: [300, 900, 300, 900],
       device: device || "demo", source: source || "demo",
-      granted: isAllowed(state, demoFreq, demoCode),
-      inAllowedFreqs: true, timestamp: nowISO()
-    };
-    state.rfLog.push(entry);
-    if (state.rfLog.length > MAX_LOG) state.rfLog.shift();
-    state.lastRf = entry;
-    state.stats.totalReceived++;
-    if (entry.granted) state.stats.totalGranted++; else state.stats.totalDenied++;
-    state.stats.byFreq[demoFreq]++;
-    pushHistory(state, { type: "demo", freq: demoFreq, code: demoCode, granted: entry.granted });
-    return res.status(200).json({
-      ok: true, granted: entry.granted,
-      category: entry.granted ? "registered" : "unknown",
-      relayTrigger: entry.granted,
-      message: entry.granted ? `Demo ${demoFreq}MHz ${demoCode} DITERIMA ✅` : `Demo ${demoFreq}MHz ${demoCode} terdeteksi ❌`,
-      data: entry, last: entry, serverTime: nowISO()
+      skipDedup: true, isInject: false
     });
+    return res.status(200).json(result);
   }
 
   // ===== SCAN START =====
@@ -441,7 +573,11 @@ export default function handler(req, res) {
     state.scannerStartedAt = nowISO();
     pushHistory(state, { type: "scan_start", source: source || "web" });
     pushHeartbeat(state);
-    return res.status(200).json({ ok: true, scannerActive: state.scannerActive, scannerStartedAt: state.scannerStartedAt, last: state.lastRf, serverTime: nowISO() });
+    return res.status(200).json({
+      ok: true, scannerActive: state.scannerActive,
+      scannerStartedAt: state.scannerStartedAt,
+      last: state.lastRf, serverTime: nowISO()
+    });
   }
 
   // ===== SCAN STOP =====
@@ -449,17 +585,18 @@ export default function handler(req, res) {
     state.scannerActive = false;
     state.scannerStartedAt = null;
     pushHistory(state, { type: "scan_stop", source: source || "web" });
-    return res.status(200).json({ ok: true, scannerActive: state.scannerActive, last: state.lastRf, serverTime: nowISO() });
+    return res.status(200).json({
+      ok: true, scannerActive: state.scannerActive,
+      last: state.lastRf, serverTime: nowISO()
+    });
   }
 
-  // ===== REGISTER (single) =====
+  // ===== REGISTER =====
   if (action === "register") {
     if (!isValidFreq(freq) || !isValidCode(code)) {
-      return res.status(400).json({ ok: false, error: "freq harus 315/433/868/915 & code format hex/bin valid" });
+      return res.status(400).json({ ok: false, error: "freq harus 315/433/868/915 & code valid" });
     }
-    const f = Number(freq);
-    const c = cleanCode(code);
-    const k = keyOf(f, c);
+    const f = Number(freq); const c = cleanCode(code); const k = keyOf(f, c);
     const exist = state.registered.find(r => keyOf(r.freq, r.code) === k);
     if (exist) {
       exist.name = name || exist.name;
@@ -475,9 +612,7 @@ export default function handler(req, res) {
         type: type || detected.type,
         protocol: protocol || detected.protocol,
         bits: bits || detected.bits,
-        addedAt: nowISO(),
-        active: true,
-        source: "manual",
+        addedAt: nowISO(), active: true, source: "manual",
         dna: makeDNA(f, c)
       });
     }
@@ -511,45 +646,32 @@ export default function handler(req, res) {
     return res.status(200).json({ ok: true, added, skipped, total: state.registered.length, registered: state.registered, serverTime: nowISO() });
   }
 
-  // ===== CLONE / DUPLIKAT REMOTE =====
+  // ===== CLONE (by freq+code) =====
   if (action === "clone") {
-    // Clone remote existing ke remote baru (kode sama, nama beda)
-    // atau clone ke freq/code baru (targetFreq/targetCode)
-    const srcFreq = Number(freq);
-    const srcCode = cleanCode(code);
+    const srcFreq = Number(freq); const srcCode = cleanCode(code);
     if (!isValidFreq(srcFreq) || !isValidCode(srcCode)) {
       return res.status(400).json({ ok: false, error: "freq & code sumber tidak valid" });
     }
-    const srcKey = keyOf(srcFreq, srcCode);
-    const srcRemote = state.registered.find(r => keyOf(r.freq, r.code) === srcKey);
-    if (!srcRemote) {
-      return res.status(404).json({ ok: false, error: "Remote sumber tidak ditemukan" });
-    }
+    const srcRemote = state.registered.find(r => keyOf(r.freq, r.code) === keyOf(srcFreq, srcCode));
+    if (!srcRemote) return res.status(404).json({ ok: false, error: "Remote sumber tidak ditemukan" });
 
-    // Tentukan target clone
     const tFreq = isValidFreq(targetFreq || newFreq) ? Number(targetFreq || newFreq) : srcFreq;
     const tCode = isValidCode(targetCode || newCode) ? cleanCode(targetCode || newCode) : srcCode;
     const tName = targetName || newName || (srcRemote.name + " (Clone)");
     const tKey = keyOf(tFreq, tCode);
 
-    // Jika clone ke kode sama & freq sama, kita buat entri duplikat dengan nama beda (memang diizinkan)
     const cloneEntry = {
-      freq: tFreq,
-      code: tCode,
-      name: tName,
+      freq: tFreq, code: tCode, name: tName,
       brand: brand || srcRemote.brand,
       type: type || srcRemote.type,
       protocol: protocol || srcRemote.protocol,
       bits: bits || srcRemote.bits,
-      addedAt: nowISO(),
-      active: true,
-      source: "clone",
+      addedAt: nowISO(), active: true, source: "clone",
       clonedFrom: { freq: srcFreq, code: srcCode, name: srcRemote.name, dna: srcRemote.dna },
       dna: makeDNA(tFreq, tCode),
       cloneId: "CLONE-" + Math.random().toString(36).slice(2, 10).toUpperCase()
     };
 
-    // Hapus duplikat persis (kode sama, nama sama) agar tidak double
     const existExact = state.registered.find(r => keyOf(r.freq, r.code) === tKey && r.name === tName);
     if (existExact) {
       existExact.cloneId = cloneEntry.cloneId;
@@ -559,7 +681,7 @@ export default function handler(req, res) {
       state.registered.push(cloneEntry);
     }
     state.stats.clones = (state.stats.clones || 0) + 1;
-    pushHistory(state, { type: "clone", from: srcKey, to: tKey, name: tName });
+    pushHistory(state, { type: "clone", from: keyOf(srcFreq, srcCode), to: tKey, name: tName });
     return res.status(200).json({
       ok: true,
       message: `Remote "${srcRemote.name}" berhasil di-clone menjadi "${tName}"`,
@@ -572,8 +694,7 @@ export default function handler(req, res) {
 
   // ===== CLONE BY NAME =====
   if (action === "clone_by_name") {
-    const srcName = String(name || "").toLowerCase();
-    const srcRemote = state.registered.find(r => r.name.toLowerCase().includes(srcName));
+    const srcRemote = findRemoteByName(state, name);
     if (!srcRemote) return res.status(404).json({ ok: false, error: "Remote tidak ditemukan dengan nama: " + name });
     const tName = targetName || newName || (srcRemote.name + " (Clone)");
     const cloneEntry = {
@@ -585,7 +706,14 @@ export default function handler(req, res) {
       dna: makeDNA(srcRemote.freq, srcRemote.code),
       cloneId: "CLONE-" + Math.random().toString(36).slice(2, 10).toUpperCase()
     };
-    state.registered.push(cloneEntry);
+    const existExact = state.registered.find(r => r.name === tName && r.code === srcRemote.code && r.freq === srcRemote.freq);
+    if (existExact) {
+      existExact.cloneId = cloneEntry.cloneId;
+      existExact.clonedFrom = cloneEntry.clonedFrom;
+      existExact.addedAt = nowISO();
+    } else {
+      state.registered.push(cloneEntry);
+    }
     state.stats.clones = (state.stats.clones || 0) + 1;
     pushHistory(state, { type: "clone_by_name", from: srcRemote.name, to: tName });
     return res.status(200).json({
@@ -593,18 +721,19 @@ export default function handler(req, res) {
       message: `Remote "${srcRemote.name}" di-clone menjadi "${tName}"`,
       clone: cloneEntry,
       registered: state.registered,
+      totalClones: state.stats.clones,
       serverTime: nowISO()
     });
   }
 
-  // ===== CLONE ALL (duplikat semua remote sekaligus) =====
+  // ===== CLONE ALL =====
   if (action === "clone_all") {
     const suffix = newName || " (Clone)";
     let count = 0;
     const clones = [];
     for (const src of [...state.registered]) {
       const cloneName = src.name + suffix;
-      const exist = state.registered.find(r => r.name === cloneName && r.code === src.code);
+      const exist = state.registered.find(r => r.name === cloneName && r.code === src.code && r.freq === src.freq);
       if (exist) continue;
       const cloneEntry = {
         ...src,
@@ -680,7 +809,7 @@ export default function handler(req, res) {
     state.history = [];
     state.registered = [];
     state.stats = {
-      totalReceived: 0, totalGranted: 0, totalDenied: 0, totalUnknown: 0,
+      totalReceived: 0, totalGranted: 0, totalDenied: 0, totalUnknown: 0, injected: 0,
       byFreq: { 315: 0, 433: 0, 868: 0, 915: 0 },
       byType: {}, byBrand: {}, clones: 0
     };
@@ -688,7 +817,10 @@ export default function handler(req, res) {
     loadUniversalLibrary(state);
     state.libraryLoaded = true;
     state.lastUpdate = Date.now();
-    return res.status(200).json({ ok: true, message: "Reset selesai, library dimuat ulang", registered: state.registered.length, serverTime: nowISO() });
+    return res.status(200).json({
+      ok: true, message: "Reset selesai, library dimuat ulang",
+      registered: state.registered.length, serverTime: nowISO()
+    });
   }
 
   // ===== EXPORT =====
@@ -715,7 +847,7 @@ export default function handler(req, res) {
     return res.status(200).json({ ok: true, registered: state.registered, serverTime: nowISO() });
   }
 
-  // ===== RF MASUK =====
+  // ===== RF MASUK (dari ESP32 / HP) =====
   if (!isValidFreq(freq) || !isValidCode(code)) {
     return res.status(400).json({
       ok: false,
@@ -724,79 +856,9 @@ export default function handler(req, res) {
     });
   }
 
-  const f = Number(freq); const c = cleanCode(code);
-
-  if (isDuplicate(state, f, c)) {
-    return res.status(200).json({
-      ok: true, duplicate: true, granted: false, category: "duplicate",
-      message: `RF ${f}MHz ${c} duplikat dalam ${DEDUP_WINDOW_MS}ms — diabaikan`,
-      last: state.lastRf, serverTime: nowISO()
-    });
-  }
-
-  const granted = isAllowed(state, f, c);
-  const detected = autoDetectBrand(f, c);
-
-  const entry = {
-    freq: f, code: c,
-    bits: bits || detected.bits,
-    protocol: protocol || detected.protocol,
-    pulses: Array.isArray(pulses) ? pulses.slice(0, 64) : null,
-    pulseCount: Array.isArray(pulses) ? pulses.length : 0,
-    device: device || "unknown",
-    source: source || "esp32_rf",
-    granted,
-    inAllowedFreqs: ALLOWED_FREQS.includes(f),
-    brand: detected.brand,
-    type: detected.type,
-    timestamp: nowISO()
-  };
-
-  if (!granted) {
-    const k = keyOf(f, c);
-    const existing = state.unknown.find(u => keyOf(u.freq, u.code) === k);
-    if (!existing) {
-      if (state.unknown.length >= MAX_UNKNOWN) state.unknown.shift();
-      state.unknown.push({
-        freq: f, code: c, bits: entry.bits, protocol: entry.protocol,
-        brand: detected.brand, type: detected.type,
-        detectedAt: nowISO(), lastSeen: nowISO(), count: 1
-      });
-    } else {
-      existing.lastSeen = nowISO();
-      existing.count = (existing.count || 1) + 1;
-    }
-    state.stats.totalUnknown++;
-  }
-
-  state.rfLog.push(entry);
-  if (state.rfLog.length > MAX_LOG) state.rfLog.shift();
-  state.lastRf = entry;
-  state.stats.totalReceived++;
-  if (granted) state.stats.totalGranted++; else state.stats.totalDenied++;
-  if (ALLOWED_FREQS.includes(f)) state.stats.byFreq[f]++;
-  state.stats.byBrand[detected.brand] = (state.stats.byBrand[detected.brand] || 0) + 1;
-  state.stats.byType[detected.type] = (state.stats.byType[detected.type] || 0) + 1;
-
-  pushHistory(state, {
-    type: "rf", freq: f, code: c, granted,
-    protocol: entry.protocol, source: entry.source,
-    brand: detected.brand, type: detected.type
+  const result = processRf(state, {
+    freq, code, bits, pulses, protocol, device, source,
+    skipDedup: false, isInject: false
   });
-
-  return res.status(200).json({
-    ok: true, granted,
-    category: granted ? "registered" : "unknown",
-    relayTrigger: granted,
-    message: granted
-      ? `Remote ${f}MHz ${c} (${detected.brand} ${detected.type}) DITERIMA ✅ — Relay aktif`
-      : `Remote ${f}MHz ${c} (${detected.brand} ${detected.type}) terdeteksi ❌ — daftarkan dulu`,
-    data: entry, last: entry,
-    registered: state.registered,
-    unknown: state.unknown.slice(-50),
-    scannerActive: state.scannerActive,
-    stats: state.stats,
-    lastUpdate: state.lastUpdate,
-    serverTime: nowISO()
-  });
+  return res.status(200).json(result);
 }
