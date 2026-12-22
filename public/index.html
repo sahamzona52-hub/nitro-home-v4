@@ -627,39 +627,55 @@ body:after{
     <pre id="regResult" class="pattern-result">Belum ada remote terdaftar.</pre>
   </section>
 
-  <!-- ===== PANEL BARU: REMOTE DUPLICATOR ON/OFF ===== -->
-  <section class="panel" id="remoteDuplicatorPanel">
-    <h3 class="panel-title">Remote Duplicator <small>Clone • ON/OFF • Universal</small></h3>
+  <!-- ===== PANEL BARU: REMOTE MASTER CONTROL ===== -->
+  <section class="panel" id="remoteMasterPanel">
+    <h3 class="panel-title">Remote Master Control <small>⚡ NYALAKAN SEMUA • ON/OFF • Clone</small></h3>
     <div class="stats">
       <div class="stat"><p>Total Remote</p><strong id="dupTotal" class="green">0</strong></div>
       <div class="stat"><p>Total Clone</p><strong id="dupClones" class="green">0</strong></div>
       <div class="stat"><p>Mode Duplikat</p><strong id="dupMode" class="gray">OFF</strong></div>
     </div>
+
+    <!-- TOMBOL UTAMA: NYALAKAN SEMUA REMOTE -->
+    <div class="scan-btn-row" style="margin-top:16px">
+      <button id="fireAllBtn" class="btn-start" type="button" style="background:linear-gradient(100deg,#14df78,#0a9e54);font-size:15px;padding:18px;box-shadow:0 8px 28px rgba(20,223,120,.35)">⚡ NYALAKAN SEMUA REMOTE</button>
+      <button id="fireStopBtn" class="btn-stop" type="button" disabled style="font-size:15px;padding:18px">⏹ STOP SEMUA</button>
+    </div>
+
+    <!-- TOMBOL ON/OFF DUPLIKAT -->
     <div class="scan-btn-row">
       <button id="dupOnBtn" class="btn-start" type="button">🟢 ON Duplikat</button>
       <button id="dupOffBtn" class="btn-stop" type="button" disabled>🔴 OFF Duplikat</button>
     </div>
+
+    <!-- CLONE -->
     <div class="pattern-row" style="margin-top:14px">
       <input id="dupSource" placeholder="Nama remote sumber (mis. Remote Motor Honda Beat)" />
       <input id="dupTarget" placeholder="Nama remote hasil clone" />
       <button id="dupBtn" type="button">Clone</button>
     </div>
+
     <div class="scan-btn-row">
       <button id="dupAllBtn" type="button" class="btn-start" style="background:linear-gradient(100deg,#0799f4,#0064ed)">Clone Semua</button>
       <button id="dupLibBtn" type="button" class="btn-start" style="background:linear-gradient(100deg,#f59e0b,#b45309)">Load Library</button>
     </div>
-    <div class="scan-btn-row">
-      <button id="dupSearchBtn" type="button" class="btn-start" style="background:linear-gradient(100deg,#8b5cf6,#5b21b6)">Cari Remote</button>
-      <button id="dupRefreshBtn" type="button" class="btn-start" style="background:linear-gradient(100deg,#16c9ed,#0a7bb3)">Refresh</button>
-    </div>
+
     <div class="pattern-row" style="margin-top:14px">
       <input id="dupQuery" placeholder="Kata kunci: honda / avanza / pagar / ac / tv" />
       <button id="dupQueryBtn" type="button">Cari</button>
+      <button id="dupRefreshBtn" type="button" style="background:linear-gradient(100deg,#16c9ed,#0a7bb3)">Refresh</button>
     </div>
-    <pre id="dupResult" class="pattern-result">Duplikat OFF. Tekan "ON Duplikat" lalu pilih remote yang akan di-clone.</pre>
+
+    <pre id="dupResult" class="pattern-result">Siap. Tekan "⚡ NYALAKAN SEMUA REMOTE" untuk memicu semua remote terdaftar, atau "ON Duplikat" untuk mengaktifkan mode clone.</pre>
+
     <div class="list-card ok" style="margin-top:14px">
       <h4>Remote Terdaftar (Live)</h4>
       <ul id="dupList"><li class="empty">Memuat...</li></ul>
+    </div>
+
+    <div class="list-card no" style="margin-top:14px">
+      <h4>Riwayat Nyalakan (Live)</h4>
+      <ul id="fireList"><li class="empty">Belum ada</li></ul>
     </div>
   </section>
 
@@ -1466,7 +1482,7 @@ modeBtns.forEach(btn => {
 });
 
 /* ============================================================
-   REMOTE DUPLICATOR ON/OFF — TAMBAHAN v15.0
+   REMOTE MASTER CONTROL + FIRE ALL REMOTE (NYATA) — v15.0
    ============================================================ */
 const dupTotal   = document.getElementById("dupTotal");
 const dupClones  = document.getElementById("dupClones");
@@ -1478,14 +1494,20 @@ const dupTarget  = document.getElementById("dupTarget");
 const dupBtn     = document.getElementById("dupBtn");
 const dupAllBtn  = document.getElementById("dupAllBtn");
 const dupLibBtn  = document.getElementById("dupLibBtn");
-const dupSearchBtn = document.getElementById("dupSearchBtn");
-const dupRefreshBtn = document.getElementById("dupRefreshBtn");
 const dupQuery   = document.getElementById("dupQuery");
 const dupQueryBtn= document.getElementById("dupQueryBtn");
+const dupRefreshBtn = document.getElementById("dupRefreshBtn");
 const dupResult  = document.getElementById("dupResult");
 const dupList    = document.getElementById("dupList");
 
+const fireAllBtn  = document.getElementById("fireAllBtn");
+const fireStopBtn = document.getElementById("fireStopBtn");
+const fireList    = document.getElementById("fireList");
+
 let duplicatorOn = false;
+let fireAllRunning = false;
+let fireAllAbort = false;
+let fireAllTimer = null;
 
 async function dupFetchState() {
   const res = await fastFetch("/api/rf");
@@ -1494,9 +1516,16 @@ async function dupFetchState() {
   dupTotal.textContent = reg.length;
   dupClones.textContent = (res.data.stats && res.data.stats.clones) || 0;
   dupList.innerHTML = reg.length
-    ? reg.slice(-50).map(r => `<li>• ${r.name} — ${r.freq}MHz ${r.code}${r.brand ? ` [${r.brand}]` : ""}${r.type ? ` (${r.type})` : ""}${r.source === "clone" ? " 🧬" : ""}</li>`).join("")
+    ? reg.slice(-80).map(r => `<li>• ${r.name} — ${r.freq}MHz ${r.code}${r.brand ? ` [${r.brand}]` : ""}${r.type ? ` (${r.type})` : ""}${r.source === "clone" ? " 🧬" : ""}</li>`).join("")
     : `<li class="empty">Kosong</li>`;
   return res.data;
+}
+
+function fireLog(line) {
+  const li = document.createElement("li");
+  li.textContent = line;
+  fireList.appendChild(li);
+  while (fireList.children.length > 200) fireList.removeChild(fireList.firstChild);
 }
 
 async function dupOn() {
@@ -1559,14 +1588,89 @@ async function dupSearch() {
   dupResult.textContent = res.data ? JSON.stringify(res.data, null, 2).slice(0, 4000) : "Offline";
 }
 
+/* ===== NYALAKAN SEMUA REMOTE (REAL) ===== */
+async function fireAllRemotes() {
+  if (fireAllRunning) return;
+  fireAllRunning = true;
+  fireAllAbort = false;
+  fireAllBtn.disabled = true;
+  fireStopBtn.disabled = false;
+  fireList.innerHTML = "";
+  fireLog("⚡ Memulai NYALAKAN SEMUA REMOTE...");
+
+  // Ambil daftar remote terdaftar dari server
+  const res = await fastFetch("/api/rf");
+  if (!res.data) {
+    fireLog("❌ Offline — gagal ambil daftar remote");
+    fireAllRunning = false;
+    fireAllBtn.disabled = false;
+    fireStopBtn.disabled = true;
+    return;
+  }
+  const remotes = res.data.registered || [];
+  if (!remotes.length) {
+    fireLog("⚠️ Tidak ada remote terdaftar. Tekan Load Library atau daftar dulu.");
+    fireAllRunning = false;
+    fireAllBtn.disabled = false;
+    fireStopBtn.disabled = true;
+    return;
+  }
+
+  fireLog(`📡 ${remotes.length} remote ditemukan. Memicu satu per satu...`);
+  let ok = 0, fail = 0;
+
+  for (let i = 0; i < remotes.length; i++) {
+    if (fireAllAbort) { fireLog("⏹ Dihentikan oleh user."); break; }
+    const r = remotes[i];
+    const t0 = performance.now();
+    const rres = await fastFetch("/api/rf", {
+      method: "POST",
+      body: JSON.stringify({
+        action: "inject",
+        freq: r.freq,
+        code: r.code,
+        bits: r.bits || 24,
+        protocol: r.protocol || "PT2262",
+        device: "web_master",
+        source: "fire_all",
+        name: r.name
+      })
+    });
+    const dt = Math.round(performance.now() - t0);
+    if (rres.data && rres.data.granted) {
+      ok++;
+      fireLog(`✅ ${i + 1}/${remotes.length} ${r.name} — ${r.freq}MHz ${r.code} — DITERIMA (${dt}ms)`);
+    } else if (rres.data && rres.data.duplicate) {
+      fireLog(`🔁 ${i + 1}/${remotes.length} ${r.name} — duplikat diabaikan (${dt}ms)`);
+    } else {
+      fail++;
+      fireLog(`❌ ${i + 1}/${remotes.length} ${r.name} — gagal/ditolak (${dt}ms)`);
+    }
+    await new Promise(r => setTimeout(r, 80));
+  }
+
+  fireLog(`🏁 Selesai. Berhasil: ${ok}, Gagal: ${fail}, Total: ${remotes.length}`);
+  fireAllRunning = false;
+  fireAllBtn.disabled = false;
+  fireStopBtn.disabled = true;
+  await dupFetchState();
+}
+
+function fireAllStop() {
+  fireAllAbort = true;
+  fireLog("⏹ Permintaan stop diterima...");
+}
+
 dupOnBtn.addEventListener("click", dupOn);
 dupOffBtn.addEventListener("click", dupOff);
 dupBtn.addEventListener("click", dupClone);
 dupAllBtn.addEventListener("click", dupCloneAll);
 dupLibBtn.addEventListener("click", dupLoadLibrary);
-dupSearchBtn.addEventListener("click", dupSearch);
-dupRefreshBtn.addEventListener("click", dupFetchState);
 dupQueryBtn.addEventListener("click", dupSearch);
+dupRefreshBtn.addEventListener("click", dupFetchState);
+
+fireAllBtn.addEventListener("click", fireAllRemotes);
+fireStopBtn.addEventListener("click", fireAllStop);
 
 /* ===== START ===== */
 window.addEventListener("load", () => {
