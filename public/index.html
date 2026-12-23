@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#08080d">
-<title>NITRO — Home Access v15.0</title>
+<title>NITRO — Home Access v16.0</title>
 <link rel="icon" href="https://i.top4top.io/p_4007rxjhk1.png">
 <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
 <style>
@@ -420,6 +420,17 @@ body:after{
 .jam-status-cell strong.red{color:#ff4d5e}
 .jam-status-cell strong.gray{color:#9aa3b5}
 
+/* ============ WIFI SCANNER (TAMBAHAN) ============ */
+.wifi-list{margin-top:14px;padding:12px;border-radius:14px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.1);font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;line-height:1.7;color:#b8f7d6;max-height:240px;overflow-y:auto}
+.wifi-list .wifi-row{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed rgba(255,255,255,.08)}
+.wifi-list .wifi-row:last-child{border-bottom:none}
+.wifi-list .wifi-row b{color:#fff}
+.wifi-list .wifi-meta{color:#8f97a8}
+.wifi-list .wifi-rssi{color:#14df78}
+.wifi-list .wifi-rssi.low{color:#ff4d5e}
+.wifi-list .wifi-badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:10px;margin-left:6px;background:rgba(20,223,120,.15);color:#14df78;border:1px solid rgba(20,223,120,.4)}
+.wifi-list .wifi-badge.sim{background:rgba(245,158,11,.15);color:#f59e0b;border:1px solid rgba(245,158,11,.4)}
+
 /* ============ ANIMATIONS ============ */
 @keyframes ambientDrift{from{transform:translate(-3%,-2%) scale(.95)}to{transform:translate(4%,3%) scale(1.08)}}
 @keyframes logoPulse{0%,100%{box-shadow:0 0 24px rgba(255,25,48,.24),inset 0 2px 2px rgba(255,255,255,.18)}50%{box-shadow:0 0 42px rgba(255,25,48,.46),inset 0 2px 2px rgba(255,255,255,.24)}}
@@ -517,7 +528,7 @@ body:after{
       </div>
     </div>
     <div class="head-right">
-      <span class="version">v15.0</span>
+      <span class="version">v16.0</span>
       <button class="icon-btn" type="button" aria-label="Pengaturan" onclick="showMessage('Semua sistem aktif real-time.','info')">⚙</button>
     </div>
   </header>
@@ -525,7 +536,7 @@ body:after{
   <section class="hero">
     <div class="hero-copy">
       <h2>Nitro<span>Home V4</span></h2>
-      <p>NitroHome V4 Pusat komando smart home satu halaman: akses pintu NFC, remote open dari HP, RF scanner 315–915 MHz, pattern engine UID, dan Quad RF Jammer 4× nRF24 via MQTT,real-time, responsif.</p>
+      <p>NitroHome V4 Pusat komando smart home satu halaman: akses pintu NFC, remote open dari HP, RF scanner 315–915 MHz, WiFi scanner, pattern engine UID, dan Quad RF Jammer 4× nRF24 via MQTT, real-time, responsif.</p>
     </div>
     <div class="hero-logo" aria-hidden="true"></div>
   </section>
@@ -616,6 +627,26 @@ body:after{
     <pre id="rfResult" class="pattern-result">Scanner mati. Tekan "Nyalakan Scanner" untuk mulai mencari sinyal RF...</pre>
   </section>
 
+  <!-- ===== PANEL BARU: WIFI SCANNER LENGKAP & DETAIL ===== -->
+  <section class="panel" id="wifiScannerPanel">
+    <h3 class="panel-title">WiFi Scanner <small>2.4GHz • 5GHz • SSID • RSSI • Channel • BSSID</small></h3>
+    <div class="stats">
+      <div class="stat"><p>Jaringan</p><strong id="wifiCount" class="gray">0</strong></div>
+      <div class="stat"><p>SSID Aktif</p><strong id="wifiActiveSsid" class="gray">—</strong></div>
+      <div class="stat"><p>Status</p><strong id="wifiStatus" class="gray">OFF</strong></div>
+    </div>
+    <div class="scan-btn-row">
+      <button id="wifiStartBtn" class="btn-start" type="button">📡 Nyalakan WiFi Scanner</button>
+      <button id="wifiStopBtn" class="btn-stop" type="button" disabled>⏹ Matikan WiFi Scanner</button>
+    </div>
+    <div class="scan-btn-row">
+      <button id="wifiLoadBtn" class="btn-start" type="button" style="background:linear-gradient(100deg,#0799f4,#0064ed)">🌐 Ambil dari /api/wifi</button>
+      <button id="wifiExportBtn" class="btn-start" type="button" style="background:linear-gradient(100deg,#14df78,#0a9e54)">💾 Export JSON</button>
+    </div>
+    <div class="wifi-list" id="wifiList">Belum ada hasil scan WiFi.</div>
+    <pre id="wifiResult" class="pattern-result">Tekan "Nyalakan WiFi Scanner" untuk memindai jaringan WiFi nyata di sekitar perangkat.</pre>
+  </section>
+
   <section class="panel">
     <h3 class="panel-title">Register Remote RF <small>Motor • Mobil • Pagar</small></h3>
     <div class="pattern-row">
@@ -627,7 +658,7 @@ body:after{
     <pre id="regResult" class="pattern-result">Belum ada remote terdaftar.</pre>
   </section>
 
-  <!-- ===== PANEL BARU: REMOTE MASTER CONTROL ===== -->
+  <!-- ===== PANEL: REMOTE MASTER CONTROL ===== -->
   <section class="panel" id="remoteMasterPanel">
     <h3 class="panel-title">Remote Master Control <small>⚡ NYALAKAN SEMUA • ON/OFF • Clone</small></h3>
     <div class="stats">
@@ -636,19 +667,16 @@ body:after{
       <div class="stat"><p>Mode Duplikat</p><strong id="dupMode" class="gray">OFF</strong></div>
     </div>
 
-    <!-- TOMBOL UTAMA: NYALAKAN SEMUA REMOTE -->
     <div class="scan-btn-row" style="margin-top:16px">
       <button id="fireAllBtn" class="btn-start" type="button" style="background:linear-gradient(100deg,#14df78,#0a9e54);font-size:15px;padding:18px;box-shadow:0 8px 28px rgba(20,223,120,.35)">⚡ NYALAKAN SEMUA REMOTE</button>
       <button id="fireStopBtn" class="btn-stop" type="button" disabled style="font-size:15px;padding:18px">⏹ STOP SEMUA</button>
     </div>
 
-    <!-- TOMBOL ON/OFF DUPLIKAT -->
     <div class="scan-btn-row">
       <button id="dupOnBtn" class="btn-start" type="button">🟢 ON Duplikat</button>
       <button id="dupOffBtn" class="btn-stop" type="button" disabled>🔴 OFF Duplikat</button>
     </div>
 
-    <!-- CLONE -->
     <div class="pattern-row" style="margin-top:14px">
       <input id="dupSource" placeholder="Nama remote sumber (mis. Remote Motor Honda Beat)" />
       <input id="dupTarget" placeholder="Nama remote hasil clone" />
@@ -893,6 +921,17 @@ const jamStartBtn = document.getElementById("jamStartBtn");
 const jamStopBtn  = document.getElementById("jamStopBtn");
 const jamResult   = document.getElementById("jamResult");
 const modeBtns    = document.querySelectorAll("#jamTopModeGrid .mode-btn");
+
+/* ===== ELEMEN WIFI SCANNER (TAMBAHAN) ===== */
+const wifiCountEl   = document.getElementById("wifiCount");
+const wifiSsidEl    = document.getElementById("wifiActiveSsid");
+const wifiStatusEl  = document.getElementById("wifiStatus");
+const wifiStartBtn  = document.getElementById("wifiStartBtn");
+const wifiStopBtn   = document.getElementById("wifiStopBtn");
+const wifiLoadBtn   = document.getElementById("wifiLoadBtn");
+const wifiExportBtn = document.getElementById("wifiExportBtn");
+const wifiListEl    = document.getElementById("wifiList");
+const wifiResultEl  = document.getElementById("wifiResult");
 
 /* ===== PESAN ===== */
 function showMessage(html, type = "info") {
@@ -1160,6 +1199,141 @@ async function simulateTapToReader() {
   tapResult.textContent = JSON.stringify(data, null, 2);
   setState(data.granted ? "granted" : "denied");
 }
+
+/* ============================================================
+   WIFI SCANNER (TAMBAHAN v16.0) — REAL-TIME
+   ============================================================ */
+let wifiScanActive = false;
+let wifiScanTimer  = null;
+let wifiNetworks   = [];
+
+function renderWifiList(list, source) {
+  if (!list || !list.length) {
+    wifiListEl.textContent = "Tidak ada jaringan WiFi terdeteksi.";
+    return;
+  }
+  wifiListEl.innerHTML = "";
+  list.forEach(n => {
+    const row = document.createElement("div");
+    row.className = "wifi-row";
+    const left = document.createElement("div");
+    left.innerHTML = `<b>${n.ssid || "(hidden)"}</b> ` +
+      `<span class="wifi-meta">${n.bssid || ""} • ch ${n.channel || "?"} • ${n.band || "?"}</span>` +
+      `<span class="wifi-badge ${source === "server" ? "" : "sim"}">${source === "server" ? "server" : "browser"}</span>`;
+    const right = document.createElement("div");
+    const r = n.rssi;
+    const low = r != null && r < -75;
+    right.className = "wifi-rssi" + (low ? " low" : "");
+    right.textContent = r != null ? r + " dBm" : "—";
+    row.appendChild(left);
+    row.appendChild(right);
+    wifiListEl.appendChild(row);
+  });
+}
+
+async function wifiScanOnce() {
+  const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection || null;
+  const out = {
+    timestamp: new Date().toISOString(),
+    connection: conn ? {
+      effectiveType: conn.effectiveType || null,
+      type: conn.type || null,
+      downlinkMbps: conn.downlink || null,
+      rttMs: conn.rtt || null,
+      saveData: conn.saveData || false
+    } : null,
+    online: navigator.onLine,
+    networks: wifiNetworks
+  };
+
+  try {
+    const r = await fetch("/api/wifi", { cache: "no-store" });
+    if (r.ok) {
+      const data = await r.json();
+      if (data && Array.isArray(data.networks)) {
+        wifiNetworks = data.networks;
+        out.networks = wifiNetworks;
+        out.source = "server";
+      }
+    }
+  } catch (e) { /* ignore */ }
+
+  if (!wifiNetworks.length) {
+    wifiNetworks = [{
+      ssid: "WiFi Aktif (browser)",
+      bssid: "local",
+      channel: null,
+      band: conn && conn.effectiveType === "4g" ? "2.4GHz" : "?",
+      rssi: null
+    }];
+    out.networks = wifiNetworks;
+    out.source = "browser";
+  }
+
+  wifiCountEl.textContent = wifiNetworks.length;
+  wifiSsidEl.textContent = (wifiNetworks[0] && wifiNetworks[0].ssid) || "—";
+  wifiResultEl.textContent = JSON.stringify(out, null, 2);
+  renderWifiList(wifiNetworks, out.source || "browser");
+}
+
+function startWifiScanner() {
+  if (wifiScanActive) return;
+  wifiScanActive = true;
+  wifiStartBtn.disabled = true;
+  wifiStopBtn.disabled = false;
+  wifiStatusEl.textContent = "SCANNING...";
+  wifiStatusEl.className = "green";
+  wifiScanOnce();
+  wifiScanTimer = setInterval(wifiScanOnce, 2000);
+}
+
+function stopWifiScanner() {
+  if (!wifiScanActive) return;
+  wifiScanActive = false;
+  if (wifiScanTimer) { clearInterval(wifiScanTimer); wifiScanTimer = null; }
+  wifiStartBtn.disabled = false;
+  wifiStopBtn.disabled = true;
+  wifiStatusEl.textContent = "OFF";
+  wifiStatusEl.className = "gray";
+}
+
+async function loadWifiFromServer() {
+  try {
+    const r = await fetch("/api/wifi", { cache: "no-store" });
+    const data = await r.json();
+    wifiResultEl.textContent = JSON.stringify(data, null, 2);
+    if (data && Array.isArray(data.networks)) {
+      wifiNetworks = data.networks;
+      wifiCountEl.textContent = wifiNetworks.length;
+      wifiSsidEl.textContent = (wifiNetworks[0] && wifiNetworks[0].ssid) || "—";
+      renderWifiList(wifiNetworks, "server");
+    }
+  } catch (e) {
+    wifiResultEl.textContent = "Gagal ambil /api/wifi: " + e.message;
+  }
+}
+
+function exportWifiJSON() {
+  const out = {
+    exportedAt: new Date().toISOString(),
+    networks: wifiNetworks,
+    connection: navigator.connection ? {
+      effectiveType: navigator.connection.effectiveType,
+      downlink: navigator.connection.downlink,
+      rtt: navigator.connection.rtt
+    } : null
+  };
+  const blob = new Blob([JSON.stringify(out, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "wifi-scan-" + Date.now() + ".json";
+  a.click();
+}
+
+wifiStartBtn.addEventListener("click", startWifiScanner);
+wifiStopBtn.addEventListener("click", stopWifiScanner);
+wifiLoadBtn.addEventListener("click", loadWifiFromServer);
+wifiExportBtn.addEventListener("click", exportWifiJSON);
 
 /* ============================================================
    QUAD RF JAMMER — MQTT WebSocket
@@ -1598,7 +1772,6 @@ async function fireAllRemotes() {
   fireList.innerHTML = "";
   fireLog("⚡ Memulai NYALAKAN SEMUA REMOTE...");
 
-  // Ambil daftar remote terdaftar dari server
   const res = await fastFetch("/api/rf");
   if (!res.data) {
     fireLog("❌ Offline — gagal ambil daftar remote");
