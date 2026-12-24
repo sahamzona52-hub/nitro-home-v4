@@ -7,8 +7,8 @@
 #include <esp_task_wdt.h>
 
 // ===================== KONFIGURASI =====================
-const char* WIFI_SSID = "Mirza";
-const char* WIFI_PASS = "kostmz7890";
+const char* WIFI_SSID = "Home sweetheart";
+const char* WIFI_PASS = "Homestay80";
 
 const char* MQTT_HOST = "broker.hivemq.com";
 const int   MQTT_PORT = 1883;
