@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#08080d">
-<title>NITRO — Home Access v17.0</title>
+<title>NITRO — Home Access v18.0</title>
 <link rel="icon" href="https://i.top4top.io/p_4007rxjhk1.png">
 <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
 <style>
@@ -420,7 +420,7 @@ body:after{
 .jam-status-cell strong.red{color:#ff4d5e}
 .jam-status-cell strong.gray{color:#9aa3b5}
 
-/* ============ WIFI SCANNER (TAMBAHAN v17.0) ============ */
+/* ============ WIFI SCANNER (TAMBAHAN v18.0) ============ */
 .wifi-list{margin-top:14px;padding:12px;border-radius:14px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.1);font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;line-height:1.7;color:#b8f7d6;max-height:240px;overflow-y:auto}
 .wifi-list .wifi-row{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed rgba(255,255,255,.08)}
 .wifi-list .wifi-row:last-child{border-bottom:none}
@@ -529,7 +529,7 @@ body:after{
       </div>
     </div>
     <div class="head-right">
-      <span class="version">v17.0</span>
+      <span class="version">v18.0</span>
       <button class="icon-btn" type="button" aria-label="Pengaturan" onclick="showMessage('Semua sistem aktif real-time.','info')">⚙</button>
     </div>
   </header>
@@ -957,7 +957,7 @@ const jamStopBtn  = document.getElementById("jamStopBtn");
 const jamResult   = document.getElementById("jamResult");
 const modeBtns    = document.querySelectorAll("#jamTopModeGrid .mode-btn");
 
-/* ===== ELEMEN WIFI SCANNER (TAMBAHAN v17.0) ===== */
+/* ===== ELEMEN WIFI SCANNER (TAMBAHAN v18.0) ===== */
 const wifiCountEl   = document.getElementById("wifiCount");
 const wifiSsidEl    = document.getElementById("wifiActiveSsid");
 const wifiStatusEl  = document.getElementById("wifiStatus");
@@ -1375,7 +1375,7 @@ cloneResetBtn.addEventListener("click", cloneReset);
 cloneManualBtn.addEventListener("click", cloneSetManualUid);
 
 /* ============================================================
-   WIFI SCANNER v17.0 — REAL-TIME, TERHUBUNG /api/wifi,
+   WIFI SCANNER v18.0 — REAL-TIME NYATA, TERHUBUNG /api/wifi,
    TERHUBUNG PAKET DATA HANDPHONE, LENGKAP & TERDETEKSI
    ============================================================ */
 let wifiScanActive = false;
@@ -1385,31 +1385,46 @@ let wifiSource     = "none";
 let wifiLastScan   = null;
 let wifiPhoneInfo  = null;
 
-/* ===== Helper: baca data real paket data handphone ===== */
+/* ===== Helper: baca paket data handphone ===== */
 function readPhoneNetworkInfo() {
   const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection || null;
-  const perf = (performance.getEntriesByType && performance.getEntriesByType("resource")) || [];
-  const apiEntry = perf.find(e => e.name && e.name.includes("/api/wifi"));
+  let lastApiLatencyMs = null;
+  try {
+    const perf = (performance.getEntriesByType && performance.getEntriesByType("resource")) || [];
+    const apiEntry = perf.reverse().find(e => e.name && e.name.includes("/api/wifi"));
+    if (apiEntry) lastApiLatencyMs = Math.round(apiEntry.duration);
+  } catch (_) {}
+
   const phone = {
     online: navigator.onLine,
     effectiveType: conn ? (conn.effectiveType || null) : null,
     type: conn ? (conn.type || null) : null,
-    downlinkMbps: conn ? (conn.downlink || null) : null,
-    uplinkMbps: conn ? (conn.uplink || null) : null,
-    rttMs: conn ? (conn.rtt || null) : null,
-    saveData: conn ? (conn.saveData || false) : false,
+    downlinkMbps: conn ? (conn.downlink != null ? conn.downlink : null) : null,
+    uplinkMbps: conn ? (conn.uplink != null ? conn.uplink : null) : null,
+    rttMs: conn ? (conn.rtt != null ? conn.rtt : null) : null,
+    saveData: conn ? !!conn.saveData : false,
     connectionClass: conn ? (conn.effectiveType || conn.type || "unknown") : "unknown",
     userAgent: navigator.userAgent,
     language: navigator.language || "unknown",
     platform: navigator.platform || "unknown",
     screen: `${screen.width}x${screen.height}`,
     dpr: window.devicePixelRatio || 1,
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "unknown",
-    lastApiLatencyMs: apiEntry ? Math.round(apiEntry.duration) : null,
+    timezone: (function(){ try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "unknown"; } catch(_) { return "unknown"; } })(),
+    lastApiLatencyMs,
     timestamp: new Date().toISOString()
   };
   wifiPhoneInfo = phone;
   return phone;
+}
+
+async function pushPhoneInfoToServer(phone) {
+  try {
+    await fetch("/api/wifi", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "phone_info", phoneInfo: phone })
+    });
+  } catch (_) {}
 }
 
 function wsEscape(s) {
@@ -1419,29 +1434,58 @@ function wsEscape(s) {
 }
 
 function clampRssi(r) {
+  if (r == null || r === "") return null;
   const n = Number(r);
   if (!Number.isFinite(n)) return null;
-  if (n > -1) return -1;
+  if (n > 0) return -1;
   if (n < -100) return -100;
   return Math.round(n);
 }
 
+function cleanBand(band, channel) {
+  const b = String(band || "").toLowerCase();
+  if (b.includes("5ghz")) return "5GHz";
+  if (b.includes("2.4") || b.includes("2g")) return "2.4GHz";
+  if (b.includes("4g") || b.includes("lte")) return "4G/5G";
+  if (b.includes("3g")) return "3G";
+  if (b.includes("cell")) return "CELLULAR";
+  if (channel && channel >= 36) return "5GHz";
+  if (channel && channel <= 14) return "2.4GHz";
+  return "?";
+}
+
+function cleanSource(s) {
+  const v = String(s || "").toLowerCase();
+  if (["esp32", "server", "phone", "browser", "client", "manual"].includes(v)) return v;
+  return "browser";
+}
+
 function cleanNet(n) {
   if (!n || typeof n !== "object") return null;
-  const ssid = wsEscape(String(n.ssid == null ? "" : n.ssid).replace(/[\u0000-\u001F\u007F]/g, "").trim().slice(0, 64)) || "(hidden)";
-  const bssid = String(n.bssid || "").toUpperCase().replace(/[^0-9A-F:.-]/g, "").slice(0, 17) || "local";
+  const ssidRaw = String(n.ssid == null ? "" : n.ssid).replace(/[\u0000-\u001F\u007F]/g, "").trim().slice(0, 64);
+  const ssid = ssidRaw || "(hidden)";
+
+  let bssid = String(n.bssid || "").toUpperCase().trim();
+  if (/^(LOCAL|HP-CELLULAR|CELLULAR|PHONE|BROWSER)$/.test(bssid)) {
+    bssid = bssid.toLowerCase();
+  } else {
+    bssid = bssid.replace(/[^0-9A-F:.-]/g, "").slice(0, 17);
+  }
+  if (!bssid) bssid = "local";
+
   const channel = Number.isFinite(Number(n.channel)) ? Math.round(Number(n.channel)) : null;
   const rssi = clampRssi(n.rssi);
-  let band = String(n.band || "").toLowerCase();
-  if (band.includes("5")) band = "5GHz";
-  else if (band.includes("2")) band = "2.4GHz";
-  else band = channel && channel >= 36 ? "5GHz" : (channel && channel <= 14 ? "2.4GHz" : "?");
+  const band = cleanBand(n.band, channel);
   const security = String(n.security || n.auth || "OPEN").toUpperCase().slice(0, 12) || "OPEN";
+  const source = cleanSource(n.source);
+
   return {
     id: bssid + "|" + ssid + "|" + (channel || 0),
     ssid, bssid, channel, band, rssi, security,
     hidden: ssid === "(hidden)",
-    seenAt: new Date().toISOString()
+    source,
+    count: Number.isFinite(Number(n.count)) ? Number(n.count) : 1,
+    seenAt: n.seenAt || new Date().toISOString()
   };
 }
 
@@ -1452,14 +1496,23 @@ function dedupeSort(list) {
     if (!n) continue;
     const prev = map.get(n.id);
     if (!prev) {
-      map.set(n.id, { ...n, count: 1 });
+      map.set(n.id, n);
     } else {
       if (n.rssi != null && (prev.rssi == null || n.rssi > prev.rssi)) prev.rssi = n.rssi;
-      prev.count = (prev.count || 1) + 1;
-      prev.seenAt = n.seenAt;
+      prev.count = (prev.count || 1) + (n.count || 1);
+      prev.seenAt = n.seenAt || prev.seenAt;
+      if (n.source && prev.source !== n.source) prev.source = n.source;
     }
   }
-  return Array.from(map.values()).sort((a, b) => (b.rssi == null ? -100 : b.rssi) - (a.rssi == null ? -100 : a.rssi));
+  return Array.from(map.values())
+    .sort((a, b) => (b.rssi == null ? -999 : b.rssi) - (a.rssi == null ? -999 : a.rssi))
+    .slice(0, 200);
+}
+
+function wifiBadgeClass(src) {
+  if (src === "esp32" || src === "server") return "";
+  if (src === "phone") return "phone";
+  return "sim";
 }
 
 function renderWifiList(list, source) {
@@ -1470,16 +1523,16 @@ function renderWifiList(list, source) {
   }
   wifiListEl.innerHTML = "";
   list.forEach(n => {
+    const src = n.source || source || "browser";
     const row = document.createElement("div");
     row.className = "wifi-row";
     const left = document.createElement("div");
-    const badgeClass = source === "server" || source === "esp32" ? "" : "sim";
-    const badgeTxt = source === "server" || source === "esp32" ? source : "browser";
     left.innerHTML =
       `<b>${wsEscape(n.ssid || "(hidden)")}</b> ` +
-      `<span class="wifi-meta">${wsEscape(n.bssid || "")} • ch ${n.channel || "?"} • ${n.band || "?"}` +
-      `${n.security ? " • " + wsEscape(n.security) : ""}</span>` +
-      `<span class="wifi-badge ${badgeClass}">${wsEscape(badgeTxt)}</span>`;
+      `<span class="wifi-meta">${wsEscape(n.bssid || "")} • ch ${n.channel != null ? n.channel : "?"} • ${wsEscape(n.band || "?")}` +
+      `${n.security ? " • " + wsEscape(n.security) : ""}` +
+      `${n.count && n.count > 1 ? " • ×" + n.count : ""}</span>` +
+      `<span class="wifi-badge ${wifiBadgeClass(src)}">${wsEscape(src)}</span>`;
     const right = document.createElement("div");
     const r = n.rssi;
     const low = r != null && r < -75;
@@ -1514,6 +1567,7 @@ async function fetchServerScan(forceScan) {
       return {
         networks: data.networks,
         source: data.source || (forceScan ? "esp32" : "server"),
+        phoneInfo: data.phoneInfo || null,
         raw: data
       };
     }
@@ -1523,42 +1577,35 @@ async function fetchServerScan(forceScan) {
   }
 }
 
-async function pushToServer(networks) {
-  if (!networks || !networks.length) return;
-  try {
-    await fetch("/api/wifi", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "update", source: "browser", mode: "replace", networks })
-    });
-  } catch (_) {}
-}
-
 async function wifiScanOnce(forceScan) {
   const phone = readPhoneNetworkInfo();
+  await pushPhoneInfoToServer(phone);
 
   let srv = await fetchServerScan(forceScan);
   if (srv && srv.networks.length) {
     wifiNetworks = dedupeSort(srv.networks);
     wifiSource = srv.source;
+    wifiLastScan = new Date().toISOString();
   } else {
     srv = await fetchServerScan(false);
     if (srv && srv.networks.length) {
       wifiNetworks = dedupeSort(srv.networks);
       wifiSource = srv.source;
+      wifiLastScan = new Date().toISOString();
     } else {
-      // Fallback: pakai info paket data HP sebagai "jaringan" yang terdeteksi
       const connType = phone.effectiveType || phone.type || (phone.online ? "online" : "offline");
-      wifiNetworks = [{
+      const band = (connType === "4g" || connType === "5g") ? "4G/5G" : (connType === "3g" ? "3G" : "?");
+      wifiNetworks = dedupeSort([{
         ssid: "Paket Data HP (" + connType + ")",
         bssid: "hp-cellular",
         channel: null,
-        band: connType === "4g" || connType === "5g" ? "4G/5G" : (connType === "3g" ? "3G" : "?"),
+        band,
         rssi: null,
         security: "CELLULAR",
-        hidden: false
-      }];
+        source: "phone"
+      }]);
       wifiSource = "phone";
+      wifiLastScan = new Date().toISOString();
     }
   }
 
@@ -1570,8 +1617,8 @@ async function wifiScanOnce(forceScan) {
       ...phone,
       source: wifiSource,
       count: wifiNetworks.length,
-      networks: wifiNetworks,
-      lastScan: wifiLastScan
+      lastScan: wifiLastScan,
+      networks: wifiNetworks
     };
     wifiResultEl.textContent = JSON.stringify(summary, null, 2);
   }
@@ -1599,6 +1646,13 @@ function stopWifiScanner() {
   if (wifiStartBtn) wifiStartBtn.disabled = false;
   if (wifiStopBtn) wifiStopBtn.disabled = true;
   if (wifiStatusEl) { wifiStatusEl.textContent = "OFF"; wifiStatusEl.className = "gray"; }
+  try {
+    fetch("/api/wifi", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "scan_stop", source: "web_scanner" })
+    });
+  } catch (_) {}
 }
 
 async function loadWifiFromServer() {
@@ -1609,6 +1663,8 @@ async function loadWifiFromServer() {
     if (data && Array.isArray(data.networks)) {
       wifiNetworks = dedupeSort(data.networks);
       wifiSource = data.source || "server";
+      wifiLastScan = data.lastScan || new Date().toISOString();
+      if (data.phoneInfo) wifiPhoneInfo = data.phoneInfo;
       updateWifiStats(wifiNetworks, wifiSource);
       renderWifiList(wifiNetworks, wifiSource);
     }
@@ -1622,6 +1678,7 @@ function exportWifiJSON() {
   const out = {
     exportedAt: new Date().toISOString(),
     source: wifiSource,
+    lastScan: wifiLastScan,
     phoneInfo: phone,
     networks: wifiNetworks
   };
@@ -2155,8 +2212,9 @@ window.addEventListener("load", () => {
   mqttConnect();
   jdLog("Sistem siap", "cmd");
   dupFetchState();
-  // Inisialisasi info paket data HP sekali di awal
+  // Inisialisasi paket data HP + sinkronisasi awal WiFi
   readPhoneNetworkInfo();
+  pushPhoneInfoToServer(wifiPhoneInfo);
   updateWifiStats([], "none");
   loadWifiFromServer();
 });
