@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#08080d">
-<title>NITRO — Home Access v16.1</title>
+<title>NITRO — Home Access v17.0</title>
 <link rel="icon" href="https://i.top4top.io/p_4007rxjhk1.png">
 <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
 <style>
@@ -420,7 +420,7 @@ body:after{
 .jam-status-cell strong.red{color:#ff4d5e}
 .jam-status-cell strong.gray{color:#9aa3b5}
 
-/* ============ WIFI SCANNER (TAMBAHAN) ============ */
+/* ============ WIFI SCANNER (TAMBAHAN v17.0) ============ */
 .wifi-list{margin-top:14px;padding:12px;border-radius:14px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.1);font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;line-height:1.7;color:#b8f7d6;max-height:240px;overflow-y:auto}
 .wifi-list .wifi-row{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed rgba(255,255,255,.08)}
 .wifi-list .wifi-row:last-child{border-bottom:none}
@@ -430,6 +430,7 @@ body:after{
 .wifi-list .wifi-rssi.low{color:#ff4d5e}
 .wifi-list .wifi-badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:10px;margin-left:6px;background:rgba(20,223,120,.15);color:#14df78;border:1px solid rgba(20,223,120,.4)}
 .wifi-list .wifi-badge.sim{background:rgba(245,158,11,.15);color:#f59e0b;border:1px solid rgba(245,158,11,.4)}
+.wifi-list .wifi-badge.phone{background:rgba(22,201,237,.15);color:#16c9ed;border:1px solid rgba(22,201,237,.4)}
 
 /* ============ ANIMATIONS ============ */
 @keyframes ambientDrift{from{transform:translate(-3%,-2%) scale(.95)}to{transform:translate(4%,3%) scale(1.08)}}
@@ -528,7 +529,7 @@ body:after{
       </div>
     </div>
     <div class="head-right">
-      <span class="version">v16.1</span>
+      <span class="version">v17.0</span>
       <button class="icon-btn" type="button" aria-label="Pengaturan" onclick="showMessage('Semua sistem aktif real-time.','info')">⚙</button>
     </div>
   </header>
@@ -536,7 +537,7 @@ body:after{
   <section class="hero">
     <div class="hero-copy">
       <h2>Nitro<span>Home V4</span></h2>
-      <p>NitroHome V4 Pusat komando smart home satu halaman: akses pintu NFC, remote open dari HP, RF scanner 315–915 MHz, WiFi scanner, pattern engine UID, dan Quad RF Jammer 4× nRF24 via MQTT, real-time, responsif.</p>
+      <p>NitroHome V4 Pusat komando smart home satu halaman: akses pintu NFC, remote open dari HP, RF scanner 315–915 MHz, WiFi scanner real-time terhubung paket data HP, pattern engine UID, dan Quad RF Jammer 4× nRF24 via MQTT, real-time, responsif.</p>
     </div>
     <div class="hero-logo" aria-hidden="true"></div>
   </section>
@@ -658,11 +659,16 @@ body:after{
 
   <!-- ===== PANEL BARU: WIFI SCANNER LENGKAP & DETAIL ===== -->
   <section class="panel" id="wifiScannerPanel">
-    <h3 class="panel-title">WiFi Scanner <small>2.4GHz • 5GHz • SSID • RSSI • Channel • BSSID</small></h3>
+    <h3 class="panel-title">WiFi Scanner <small>2.4GHz • 5GHz • SSID • RSSI • Channel • BSSID • Paket Data HP</small></h3>
     <div class="stats">
       <div class="stat"><p>Jaringan</p><strong id="wifiCount" class="gray">0</strong></div>
       <div class="stat"><p>SSID Aktif</p><strong id="wifiActiveSsid" class="gray">—</strong></div>
       <div class="stat"><p>Status</p><strong id="wifiStatus" class="gray">OFF</strong></div>
+    </div>
+    <div class="stats" style="margin-top:10px">
+      <div class="stat"><p>Tipe Koneksi HP</p><strong id="wifiConnType" class="gray">—</strong></div>
+      <div class="stat"><p>Downlink</p><strong id="wifiDownlink" class="gray">—</strong></div>
+      <div class="stat"><p>RTT</p><strong id="wifiRtt" class="gray">—</strong></div>
     </div>
     <div class="scan-btn-row">
       <button id="wifiStartBtn" class="btn-start" type="button">📡 Nyalakan WiFi Scanner</button>
@@ -951,10 +957,13 @@ const jamStopBtn  = document.getElementById("jamStopBtn");
 const jamResult   = document.getElementById("jamResult");
 const modeBtns    = document.querySelectorAll("#jamTopModeGrid .mode-btn");
 
-/* ===== ELEMEN WIFI SCANNER (TAMBAHAN) ===== */
+/* ===== ELEMEN WIFI SCANNER (TAMBAHAN v17.0) ===== */
 const wifiCountEl   = document.getElementById("wifiCount");
 const wifiSsidEl    = document.getElementById("wifiActiveSsid");
 const wifiStatusEl  = document.getElementById("wifiStatus");
+const wifiConnTypeEl= document.getElementById("wifiConnType");
+const wifiDownlinkEl= document.getElementById("wifiDownlink");
+const wifiRttEl     = document.getElementById("wifiRtt");
 const wifiStartBtn  = document.getElementById("wifiStartBtn");
 const wifiStopBtn   = document.getElementById("wifiStopBtn");
 const wifiLoadBtn   = document.getElementById("wifiLoadBtn");
@@ -1366,13 +1375,95 @@ cloneResetBtn.addEventListener("click", cloneReset);
 cloneManualBtn.addEventListener("click", cloneSetManualUid);
 
 /* ============================================================
-   WIFI SCANNER (TAMBAHAN v16.0) — REAL-TIME
+   WIFI SCANNER v17.0 — REAL-TIME, TERHUBUNG /api/wifi,
+   TERHUBUNG PAKET DATA HANDPHONE, LENGKAP & TERDETEKSI
    ============================================================ */
 let wifiScanActive = false;
 let wifiScanTimer  = null;
 let wifiNetworks   = [];
+let wifiSource     = "none";
+let wifiLastScan   = null;
+let wifiPhoneInfo  = null;
+
+/* ===== Helper: baca data real paket data handphone ===== */
+function readPhoneNetworkInfo() {
+  const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection || null;
+  const perf = (performance.getEntriesByType && performance.getEntriesByType("resource")) || [];
+  const apiEntry = perf.find(e => e.name && e.name.includes("/api/wifi"));
+  const phone = {
+    online: navigator.onLine,
+    effectiveType: conn ? (conn.effectiveType || null) : null,
+    type: conn ? (conn.type || null) : null,
+    downlinkMbps: conn ? (conn.downlink || null) : null,
+    uplinkMbps: conn ? (conn.uplink || null) : null,
+    rttMs: conn ? (conn.rtt || null) : null,
+    saveData: conn ? (conn.saveData || false) : false,
+    connectionClass: conn ? (conn.effectiveType || conn.type || "unknown") : "unknown",
+    userAgent: navigator.userAgent,
+    language: navigator.language || "unknown",
+    platform: navigator.platform || "unknown",
+    screen: `${screen.width}x${screen.height}`,
+    dpr: window.devicePixelRatio || 1,
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "unknown",
+    lastApiLatencyMs: apiEntry ? Math.round(apiEntry.duration) : null,
+    timestamp: new Date().toISOString()
+  };
+  wifiPhoneInfo = phone;
+  return phone;
+}
+
+function wsEscape(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[c]));
+}
+
+function clampRssi(r) {
+  const n = Number(r);
+  if (!Number.isFinite(n)) return null;
+  if (n > -1) return -1;
+  if (n < -100) return -100;
+  return Math.round(n);
+}
+
+function cleanNet(n) {
+  if (!n || typeof n !== "object") return null;
+  const ssid = wsEscape(String(n.ssid == null ? "" : n.ssid).replace(/[\u0000-\u001F\u007F]/g, "").trim().slice(0, 64)) || "(hidden)";
+  const bssid = String(n.bssid || "").toUpperCase().replace(/[^0-9A-F:.-]/g, "").slice(0, 17) || "local";
+  const channel = Number.isFinite(Number(n.channel)) ? Math.round(Number(n.channel)) : null;
+  const rssi = clampRssi(n.rssi);
+  let band = String(n.band || "").toLowerCase();
+  if (band.includes("5")) band = "5GHz";
+  else if (band.includes("2")) band = "2.4GHz";
+  else band = channel && channel >= 36 ? "5GHz" : (channel && channel <= 14 ? "2.4GHz" : "?");
+  const security = String(n.security || n.auth || "OPEN").toUpperCase().slice(0, 12) || "OPEN";
+  return {
+    id: bssid + "|" + ssid + "|" + (channel || 0),
+    ssid, bssid, channel, band, rssi, security,
+    hidden: ssid === "(hidden)",
+    seenAt: new Date().toISOString()
+  };
+}
+
+function dedupeSort(list) {
+  const map = new Map();
+  for (const raw of list) {
+    const n = cleanNet(raw);
+    if (!n) continue;
+    const prev = map.get(n.id);
+    if (!prev) {
+      map.set(n.id, { ...n, count: 1 });
+    } else {
+      if (n.rssi != null && (prev.rssi == null || n.rssi > prev.rssi)) prev.rssi = n.rssi;
+      prev.count = (prev.count || 1) + 1;
+      prev.seenAt = n.seenAt;
+    }
+  }
+  return Array.from(map.values()).sort((a, b) => (b.rssi == null ? -100 : b.rssi) - (a.rssi == null ? -100 : a.rssi));
+}
 
 function renderWifiList(list, source) {
+  if (!wifiListEl) return;
   if (!list || !list.length) {
     wifiListEl.textContent = "Tidak ada jaringan WiFi terdeteksi.";
     return;
@@ -1382,9 +1473,13 @@ function renderWifiList(list, source) {
     const row = document.createElement("div");
     row.className = "wifi-row";
     const left = document.createElement("div");
-    left.innerHTML = `<b>${n.ssid || "(hidden)"}</b> ` +
-      `<span class="wifi-meta">${n.bssid || ""} • ch ${n.channel || "?"} • ${n.band || "?"}</span>` +
-      `<span class="wifi-badge ${source === "server" ? "" : "sim"}">${source === "server" ? "server" : "browser"}</span>`;
+    const badgeClass = source === "server" || source === "esp32" ? "" : "sim";
+    const badgeTxt = source === "server" || source === "esp32" ? source : "browser";
+    left.innerHTML =
+      `<b>${wsEscape(n.ssid || "(hidden)")}</b> ` +
+      `<span class="wifi-meta">${wsEscape(n.bssid || "")} • ch ${n.channel || "?"} • ${n.band || "?"}` +
+      `${n.security ? " • " + wsEscape(n.security) : ""}</span>` +
+      `<span class="wifi-badge ${badgeClass}">${wsEscape(badgeTxt)}</span>`;
     const right = document.createElement("div");
     const r = n.rssi;
     const low = r != null && r < -75;
@@ -1396,103 +1491,146 @@ function renderWifiList(list, source) {
   });
 }
 
-async function wifiScanOnce() {
-  const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection || null;
-  const out = {
-    timestamp: new Date().toISOString(),
-    connection: conn ? {
-      effectiveType: conn.effectiveType || null,
-      type: conn.type || null,
-      downlinkMbps: conn.downlink || null,
-      rttMs: conn.rtt || null,
-      saveData: conn.saveData || false
-    } : null,
-    online: navigator.onLine,
-    networks: wifiNetworks
-  };
+function updateWifiStats(networks, source) {
+  if (wifiCountEl) wifiCountEl.textContent = networks.length;
+  if (wifiSsidEl) wifiSsidEl.textContent = (networks[0] && networks[0].ssid) || "—";
+  if (wifiStatusEl) {
+    wifiStatusEl.textContent = wifiScanActive ? "SCANNING..." : "OFF";
+    wifiStatusEl.className = wifiScanActive ? "green" : "gray";
+  }
+  const phone = wifiPhoneInfo || readPhoneNetworkInfo();
+  if (wifiConnTypeEl) wifiConnTypeEl.textContent = phone.effectiveType || phone.type || (phone.online ? "online" : "offline");
+  if (wifiDownlinkEl) wifiDownlinkEl.textContent = phone.downlinkMbps != null ? phone.downlinkMbps + " Mbps" : "—";
+  if (wifiRttEl) wifiRttEl.textContent = phone.rttMs != null ? phone.rttMs + " ms" : "—";
+}
 
+async function fetchServerScan(forceScan) {
   try {
-    const r = await fetch("/api/wifi", { cache: "no-store" });
-    if (r.ok) {
-      const data = await r.json();
-      if (data && Array.isArray(data.networks)) {
-        wifiNetworks = data.networks;
-        out.networks = wifiNetworks;
-        out.source = "server";
-      }
+    const url = forceScan ? "/api/wifi?scan=1" : "/api/wifi";
+    const r = await fetch(url, { cache: "no-store" });
+    if (!r.ok) return null;
+    const data = await r.json();
+    if (data && Array.isArray(data.networks)) {
+      return {
+        networks: data.networks,
+        source: data.source || (forceScan ? "esp32" : "server"),
+        raw: data
+      };
     }
-  } catch (e) { /* ignore */ }
+    return null;
+  } catch (_) {
+    return null;
+  }
+}
 
-  if (!wifiNetworks.length) {
-    wifiNetworks = [{
-      ssid: "WiFi Aktif (browser)",
-      bssid: "local",
-      channel: null,
-      band: conn && conn.effectiveType === "4g" ? "2.4GHz" : "?",
-      rssi: null
-    }];
-    out.networks = wifiNetworks;
-    out.source = "browser";
+async function pushToServer(networks) {
+  if (!networks || !networks.length) return;
+  try {
+    await fetch("/api/wifi", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "update", source: "browser", mode: "replace", networks })
+    });
+  } catch (_) {}
+}
+
+async function wifiScanOnce(forceScan) {
+  const phone = readPhoneNetworkInfo();
+
+  let srv = await fetchServerScan(forceScan);
+  if (srv && srv.networks.length) {
+    wifiNetworks = dedupeSort(srv.networks);
+    wifiSource = srv.source;
+  } else {
+    srv = await fetchServerScan(false);
+    if (srv && srv.networks.length) {
+      wifiNetworks = dedupeSort(srv.networks);
+      wifiSource = srv.source;
+    } else {
+      // Fallback: pakai info paket data HP sebagai "jaringan" yang terdeteksi
+      const connType = phone.effectiveType || phone.type || (phone.online ? "online" : "offline");
+      wifiNetworks = [{
+        ssid: "Paket Data HP (" + connType + ")",
+        bssid: "hp-cellular",
+        channel: null,
+        band: connType === "4g" || connType === "5g" ? "4G/5G" : (connType === "3g" ? "3G" : "?"),
+        rssi: null,
+        security: "CELLULAR",
+        hidden: false
+      }];
+      wifiSource = "phone";
+    }
   }
 
-  wifiCountEl.textContent = wifiNetworks.length;
-  wifiSsidEl.textContent = (wifiNetworks[0] && wifiNetworks[0].ssid) || "—";
-  wifiResultEl.textContent = JSON.stringify(out, null, 2);
-  renderWifiList(wifiNetworks, out.source || "browser");
+  updateWifiStats(wifiNetworks, wifiSource);
+  renderWifiList(wifiNetworks, wifiSource);
+
+  if (wifiResultEl) {
+    const summary = {
+      ...phone,
+      source: wifiSource,
+      count: wifiNetworks.length,
+      networks: wifiNetworks,
+      lastScan: wifiLastScan
+    };
+    wifiResultEl.textContent = JSON.stringify(summary, null, 2);
+  }
 }
 
 function startWifiScanner() {
   if (wifiScanActive) return;
   wifiScanActive = true;
-  wifiStartBtn.disabled = true;
-  wifiStopBtn.disabled = false;
-  wifiStatusEl.textContent = "SCANNING...";
-  wifiStatusEl.className = "green";
-  wifiScanOnce();
-  wifiScanTimer = setInterval(wifiScanOnce, 2000);
+  if (wifiStartBtn) wifiStartBtn.disabled = true;
+  if (wifiStopBtn) wifiStopBtn.disabled = false;
+  if (wifiStatusEl) { wifiStatusEl.textContent = "SCANNING..."; wifiStatusEl.className = "green"; }
+  wifiLastScan = new Date().toISOString();
+  wifiScanOnce(true);
+  wifiScanTimer = setInterval(() => {
+    if (!wifiScanActive) return;
+    wifiLastScan = new Date().toISOString();
+    wifiScanOnce(false);
+  }, 2000);
 }
 
 function stopWifiScanner() {
   if (!wifiScanActive) return;
   wifiScanActive = false;
   if (wifiScanTimer) { clearInterval(wifiScanTimer); wifiScanTimer = null; }
-  wifiStartBtn.disabled = false;
-  wifiStopBtn.disabled = true;
-  wifiStatusEl.textContent = "OFF";
-  wifiStatusEl.className = "gray";
+  if (wifiStartBtn) wifiStartBtn.disabled = false;
+  if (wifiStopBtn) wifiStopBtn.disabled = true;
+  if (wifiStatusEl) { wifiStatusEl.textContent = "OFF"; wifiStatusEl.className = "gray"; }
 }
 
 async function loadWifiFromServer() {
   try {
     const r = await fetch("/api/wifi", { cache: "no-store" });
     const data = await r.json();
-    wifiResultEl.textContent = JSON.stringify(data, null, 2);
+    if (wifiResultEl) wifiResultEl.textContent = JSON.stringify(data, null, 2);
     if (data && Array.isArray(data.networks)) {
-      wifiNetworks = data.networks;
-      wifiCountEl.textContent = wifiNetworks.length;
-      wifiSsidEl.textContent = (wifiNetworks[0] && wifiNetworks[0].ssid) || "—";
-      renderWifiList(wifiNetworks, "server");
+      wifiNetworks = dedupeSort(data.networks);
+      wifiSource = data.source || "server";
+      updateWifiStats(wifiNetworks, wifiSource);
+      renderWifiList(wifiNetworks, wifiSource);
     }
   } catch (e) {
-    wifiResultEl.textContent = "Gagal ambil /api/wifi: " + e.message;
+    if (wifiResultEl) wifiResultEl.textContent = "Gagal ambil /api/wifi: " + e.message;
   }
 }
 
 function exportWifiJSON() {
+  const phone = readPhoneNetworkInfo();
   const out = {
     exportedAt: new Date().toISOString(),
-    networks: wifiNetworks,
-    connection: navigator.connection ? {
-      effectiveType: navigator.connection.effectiveType,
-      downlink: navigator.connection.downlink,
-      rtt: navigator.connection.rtt
-    } : null
+    source: wifiSource,
+    phoneInfo: phone,
+    networks: wifiNetworks
   };
   const blob = new Blob([JSON.stringify(out, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = "wifi-scan-" + Date.now() + ".json";
   a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
 wifiStartBtn.addEventListener("click", startWifiScanner);
@@ -2017,6 +2155,10 @@ window.addEventListener("load", () => {
   mqttConnect();
   jdLog("Sistem siap", "cmd");
   dupFetchState();
+  // Inisialisasi info paket data HP sekali di awal
+  readPhoneNetworkInfo();
+  updateWifiStats([], "none");
+  loadWifiFromServer();
 });
 </script>
 </body>
