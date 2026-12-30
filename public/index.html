@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#08080d">
-<title>NITRO — Home Access v18.0</title>
+<title>NITRO — Home Access v19.0</title>
 <link rel="icon" href="https://i.top4top.io/p_4007rxjhk1.png">
 <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
 <style>
@@ -420,8 +420,8 @@ body:after{
 .jam-status-cell strong.red{color:#ff4d5e}
 .jam-status-cell strong.gray{color:#9aa3b5}
 
-/* ============ WIFI SCANNER (TAMBAHAN v18.0) ============ */
-.wifi-list{margin-top:14px;padding:12px;border-radius:14px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.1);font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;line-height:1.7;color:#b8f7d6;max-height:240px;overflow-y:auto}
+/* ============ WIFI SCANNER (v19.0) ============ */
+.wifi-list{margin-top:14px;padding:12px;border-radius:14px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.1);font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;line-height:1.7;color:#b8f7d6;max-height:300px;overflow-y:auto}
 .wifi-list .wifi-row{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed rgba(255,255,255,.08)}
 .wifi-list .wifi-row:last-child{border-bottom:none}
 .wifi-list .wifi-row b{color:#fff}
@@ -529,7 +529,7 @@ body:after{
       </div>
     </div>
     <div class="head-right">
-      <span class="version">v18.0</span>
+      <span class="version">v19.0</span>
       <button class="icon-btn" type="button" aria-label="Pengaturan" onclick="showMessage('Semua sistem aktif real-time.','info')">⚙</button>
     </div>
   </header>
@@ -537,7 +537,7 @@ body:after{
   <section class="hero">
     <div class="hero-copy">
       <h2>Nitro<span>Home V4</span></h2>
-      <p>NitroHome V4 Pusat komando smart home satu halaman: akses pintu NFC, remote open dari HP, RF scanner 315–915 MHz, WiFi scanner real-time terhubung paket data HP, pattern engine UID, dan Quad RF Jammer 4× nRF24 via MQTT, real-time, responsif.</p>
+      <p>NitroHome V4 Pusat komando smart home satu halaman: akses pintu NFC, remote open dari HP, RF scanner 315–915 MHz, WiFi scanner real-time terhubung ESP32 + paket data HP, pattern engine UID, dan Quad RF Jammer 4× nRF24 via MQTT, real-time, responsif.</p>
     </div>
     <div class="hero-logo" aria-hidden="true"></div>
   </section>
@@ -659,7 +659,7 @@ body:after{
 
   <!-- ===== PANEL BARU: WIFI SCANNER LENGKAP & DETAIL ===== -->
   <section class="panel" id="wifiScannerPanel">
-    <h3 class="panel-title">WiFi Scanner <small>2.4GHz • 5GHz • SSID • RSSI • Channel • BSSID • Paket Data HP</small></h3>
+    <h3 class="panel-title">WiFi Scanner <small>2.4GHz • 5GHz • SSID • RSSI • Channel • BSSID • ESP32 + Paket Data HP</small></h3>
     <div class="stats">
       <div class="stat"><p>Jaringan</p><strong id="wifiCount" class="gray">0</strong></div>
       <div class="stat"><p>SSID Aktif</p><strong id="wifiActiveSsid" class="gray">—</strong></div>
@@ -957,7 +957,7 @@ const jamStopBtn  = document.getElementById("jamStopBtn");
 const jamResult   = document.getElementById("jamResult");
 const modeBtns    = document.querySelectorAll("#jamTopModeGrid .mode-btn");
 
-/* ===== ELEMEN WIFI SCANNER (TAMBAHAN v18.0) ===== */
+/* ===== ELEMEN WIFI SCANNER (TAMBAHAN v19.0) ===== */
 const wifiCountEl   = document.getElementById("wifiCount");
 const wifiSsidEl    = document.getElementById("wifiActiveSsid");
 const wifiStatusEl  = document.getElementById("wifiStatus");
@@ -1375,8 +1375,9 @@ cloneResetBtn.addEventListener("click", cloneReset);
 cloneManualBtn.addEventListener("click", cloneSetManualUid);
 
 /* ============================================================
-   WIFI SCANNER v18.0 — REAL-TIME NYATA, TERHUBUNG /api/wifi,
-   TERHUBUNG PAKET DATA HANDPHONE, LENGKAP & TERDETEKSI
+   WIFI SCANNER v19.0 — REAL-TIME NYATA
+   Terhubung ke: ESP32 (via /api/wifi), /api/wifi v18.0,
+   paket data HP (navigator.connection), fallback berlapis.
    ============================================================ */
 let wifiScanActive = false;
 let wifiScanTimer  = null;
