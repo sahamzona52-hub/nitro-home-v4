@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#08080d">
-<title>NITRO — Home Access v16.0</title>
+<title>NITRO — Home Access v16.1</title>
 <link rel="icon" href="https://i.top4top.io/p_4007rxjhk1.png">
 <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
 <style>
@@ -528,7 +528,7 @@ body:after{
       </div>
     </div>
     <div class="head-right">
-      <span class="version">v16.0</span>
+      <span class="version">v16.1</span>
       <button class="icon-btn" type="button" aria-label="Pengaturan" onclick="showMessage('Semua sistem aktif real-time.','info')">⚙</button>
     </div>
   </header>
@@ -590,6 +590,35 @@ body:after{
         <h4>Tidak Terdaftar ❌</h4>
         <ul id="unknownList"><li class="empty">Kosong</li></ul>
       </div>
+    </div>
+  </section>
+
+  <!-- ===== PANEL BARU: DUPLIKAT KARTU AKSES NFC (ASLI → BARU) ===== -->
+  <section class="panel" id="cardClonePanel">
+    <h3 class="panel-title">Duplikat Kartu Akses NFC <small>Read Asli → Write Baru</small></h3>
+
+    <div class="stats">
+      <div class="stat"><p>Kartu Asli</p><strong id="cloneSrcUid" class="gray">—</strong></div>
+      <div class="stat"><p>Kartu Baru</p><strong id="cloneTgtUid" class="gray">—</strong></div>
+      <div class="stat"><p>Status Clone</p><strong id="cloneStatus" class="gray">IDLE</strong></div>
+    </div>
+
+    <div class="scan-btn-row" style="margin-top:14px">
+      <button id="cloneReadBtn" class="btn-start" type="button">📖 Baca Kartu Asli</button>
+      <button id="cloneWriteBtn" class="btn-start" type="button" disabled style="background:linear-gradient(100deg,#0799f4,#0064ed)">💳 Tulis ke Kartu Baru</button>
+      <button id="cloneResetBtn" class="btn-stop" type="button" style="background:linear-gradient(100deg,#6b7280,#374151)">↺ Reset</button>
+    </div>
+
+    <div class="pattern-row" style="margin-top:14px">
+      <input id="cloneUidInput" placeholder="UID kartu baru (opsional, mis. C97F2F99)" />
+      <button id="cloneManualBtn" type="button">Set UID Manual</button>
+    </div>
+
+    <pre id="cloneResult" class="pattern-result">Tempelkan kartu akses ASLI ke reader NFC, lalu tekan "Baca Kartu Asli".</pre>
+
+    <div class="list-card ok" style="margin-top:14px">
+      <h4>Data Kartu Asli (Dump)</h4>
+      <ul id="cloneDumpList"><li class="empty">Belum ada data</li></ul>
     </div>
   </section>
 
@@ -1199,6 +1228,142 @@ async function simulateTapToReader() {
   tapResult.textContent = JSON.stringify(data, null, 2);
   setState(data.granted ? "granted" : "denied");
 }
+
+/* ============================================================
+   DUPLIKAT KARTU AKSES NFC — READ ASLI → WRITE BARU
+   ============================================================ */
+const cloneSrcUid    = document.getElementById("cloneSrcUid");
+const cloneTgtUid    = document.getElementById("cloneTgtUid");
+const cloneStatus    = document.getElementById("cloneStatus");
+const cloneReadBtn   = document.getElementById("cloneReadBtn");
+const cloneWriteBtn  = document.getElementById("cloneWriteBtn");
+const cloneResetBtn  = document.getElementById("cloneResetBtn");
+const cloneUidInput  = document.getElementById("cloneUidInput");
+const cloneManualBtn = document.getElementById("cloneManualBtn");
+const cloneResult    = document.getElementById("cloneResult");
+const cloneDumpList  = document.getElementById("cloneDumpList");
+
+let cloneDump = null;
+let cloneReader = null;
+
+async function cloneReadCard() {
+  if (!("NDEFReader" in window)) {
+    cloneResult.textContent = "⚠️ Browser tidak mendukung Web NFC. Gunakan Chrome Android via HTTPS.";
+    return;
+  }
+  try {
+    cloneStatus.textContent = "READING...";
+    cloneStatus.className = "green";
+    cloneResult.textContent = "Tempelkan kartu ASLI ke belakang HP...";
+
+    const ndef = new NDEFReader();
+    await ndef.scan();
+    cloneReader = ndef;
+
+    ndef.onreading = async ({ serialNumber, message }) => {
+      const uid = serialNumber.replace(/:/g, "").toUpperCase();
+      cloneSrcUid.textContent = uid;
+      cloneSrcUid.className = "green";
+
+      const res = await fastFetch("/api/clone", {
+        method: "POST",
+        body: JSON.stringify({ action: "read", uid, records: message ? message.records.length : 0 })
+      });
+
+      cloneDump = res.data || { uid, blocks: [], source: "web_nfc" };
+      cloneResult.textContent = JSON.stringify(cloneDump, null, 2);
+      renderCloneDump(cloneDump);
+      cloneWriteBtn.disabled = false;
+      cloneStatus.textContent = "READY TO WRITE";
+      cloneStatus.className = "green";
+      if (navigator.vibrate) navigator.vibrate([80, 40, 120]);
+    };
+
+    ndef.onreadingerror = () => {
+      cloneResult.textContent = "❌ Gagal baca kartu. Tempelkan ulang.";
+      cloneStatus.textContent = "ERROR";
+      cloneStatus.className = "red";
+    };
+  } catch (e) {
+    cloneResult.textContent = "Gagal memulai pembacaan: " + e.message;
+    cloneStatus.textContent = "ERROR";
+    cloneStatus.className = "red";
+  }
+}
+
+async function cloneWriteCard() {
+  if (!cloneDump) {
+    cloneResult.textContent = "⚠️ Baca kartu asli dulu.";
+    return;
+  }
+  const targetUid = (cloneUidInput.value || "").replace(/[^0-9A-Fa-f]/g, "").toUpperCase();
+  if (!targetUid) {
+    cloneResult.textContent = "⚠️ Isi UID kartu baru atau kosongkan untuk pakai UID asli.";
+    return;
+  }
+
+  cloneStatus.textContent = "WRITING...";
+  cloneStatus.className = "green";
+  cloneResult.textContent = "Tempelkan kartu BARU ke reader...";
+
+  const res = await fastFetch("/api/clone", {
+    method: "POST",
+    body: JSON.stringify({
+      action: "write",
+      sourceUid: cloneDump.uid,
+      targetUid,
+      blocks: cloneDump.blocks || []
+    })
+  });
+
+  if (res.data && res.data.success) {
+    cloneTgtUid.textContent = targetUid;
+    cloneTgtUid.className = "green";
+    cloneStatus.textContent = "SUCCESS ✅";
+    cloneStatus.className = "green";
+    cloneResult.textContent = JSON.stringify(res.data, null, 2);
+    if (navigator.vibrate) navigator.vibrate([150, 60, 200]);
+  } else {
+    cloneStatus.textContent = "FAILED ❌";
+    cloneStatus.className = "red";
+    cloneResult.textContent = res.data ? JSON.stringify(res.data, null, 2) : "Offline / gagal write.";
+    if (navigator.vibrate) navigator.vibrate(300);
+  }
+}
+
+function cloneSetManualUid() {
+  const v = cloneUidInput.value.replace(/[^0-9A-Fa-f]/g, "").toUpperCase();
+  if (!v) { cloneResult.textContent = "UID target kosong."; return; }
+  cloneTgtUid.textContent = v;
+  cloneTgtUid.className = "green";
+  cloneResult.textContent = "Target UID diset: " + v + "\nTekan 'Tulis ke Kartu Baru'.";
+}
+
+function renderCloneDump(d) {
+  if (!d || !d.blocks || !d.blocks.length) {
+    cloneDumpList.innerHTML = `<li class="empty">Data blok tidak tersedia (backend belum kirim blocks)</li>`;
+    return;
+  }
+  cloneDumpList.innerHTML = d.blocks.map((b, i) =>
+    `<li>• Block ${i}: ${typeof b === "string" ? b : JSON.stringify(b)}</li>`
+  ).join("");
+}
+
+function cloneReset() {
+  cloneDump = null;
+  cloneSrcUid.textContent = "—"; cloneSrcUid.className = "gray";
+  cloneTgtUid.textContent = "—"; cloneTgtUid.className = "gray";
+  cloneStatus.textContent = "IDLE"; cloneStatus.className = "gray";
+  cloneWriteBtn.disabled = true;
+  cloneUidInput.value = "";
+  cloneDumpList.innerHTML = `<li class="empty">Belum ada data</li>`;
+  cloneResult.textContent = "Tempelkan kartu akses ASLI ke reader NFC, lalu tekan 'Baca Kartu Asli'.";
+}
+
+cloneReadBtn.addEventListener("click", cloneReadCard);
+cloneWriteBtn.addEventListener("click", cloneWriteCard);
+cloneResetBtn.addEventListener("click", cloneReset);
+cloneManualBtn.addEventListener("click", cloneSetManualUid);
 
 /* ============================================================
    WIFI SCANNER (TAMBAHAN v16.0) — REAL-TIME
