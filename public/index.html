@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#08080d">
-<title>NITRO — Home Access v19.0</title>
+<title>NITRO — Home Access v20.0 (Real-Time Scanner)</title>
 <link rel="icon" href="https://i.top4top.io/p_4007rxjhk1.png">
 <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
 <style>
@@ -38,7 +38,7 @@ body:after{
   background:radial-gradient(circle,rgba(255,24,48,.075) 0,transparent 38%);
   animation:ambientDrift 13s ease-in-out infinite alternate;
 }
-.app{position:relative;z-index:1;width:min(100%,820px);margin:auto;padding:28px 30px 26px}
+.app{position:relative;z-index:1;width:min(100%,860px);margin:auto;padding:28px 30px 26px}
 
 /* ============ TOPBAR ============ */
 .topbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:4px 8px 34px}
@@ -420,8 +420,8 @@ body:after{
 .jam-status-cell strong.red{color:#ff4d5e}
 .jam-status-cell strong.gray{color:#9aa3b5}
 
-/* ============ WIFI SCANNER (v19.0) ============ */
-.wifi-list{margin-top:14px;padding:12px;border-radius:14px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.1);font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;line-height:1.7;color:#b8f7d6;max-height:300px;overflow-y:auto}
+/* ============ WIFI SCANNER (v20.0) ============ */
+.wifi-list{margin-top:14px;padding:12px;border-radius:14px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.1);font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;line-height:1.7;color:#b8f7d6;max-height:320px;overflow-y:auto}
 .wifi-list .wifi-row{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed rgba(255,255,255,.08)}
 .wifi-list .wifi-row:last-child{border-bottom:none}
 .wifi-list .wifi-row b{color:#fff}
@@ -431,6 +431,15 @@ body:after{
 .wifi-list .wifi-badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:10px;margin-left:6px;background:rgba(20,223,120,.15);color:#14df78;border:1px solid rgba(20,223,120,.4)}
 .wifi-list .wifi-badge.sim{background:rgba(245,158,11,.15);color:#f59e0b;border:1px solid rgba(245,158,11,.4)}
 .wifi-list .wifi-badge.phone{background:rgba(22,201,237,.15);color:#16c9ed;border:1px solid rgba(22,201,237,.4)}
+
+/* ============ NFC LIVE LOG (v20.0) ============ */
+.nfc-log{margin-top:14px;max-height:200px;overflow-y:auto;padding:12px;border-radius:14px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.1);font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;line-height:1.7;color:#aeb6c7}
+.nfc-log .log-line{padding:2px 0;border-bottom:1px dashed rgba(255,255,255,.06)}
+.nfc-log .log-line:last-child{border-bottom:none}
+.nfc-log .log-time{color:#6b7280;margin-right:8px}
+.nfc-log .log-ok{color:#14df78}
+.nfc-log .log-bad{color:#ff4d5e}
+.nfc-log .log-info{color:#16c9ed}
 
 /* ============ ANIMATIONS ============ */
 @keyframes ambientDrift{from{transform:translate(-3%,-2%) scale(.95)}to{transform:translate(4%,3%) scale(1.08)}}
@@ -529,15 +538,15 @@ body:after{
       </div>
     </div>
     <div class="head-right">
-      <span class="version">v19.0</span>
+      <span class="version">v20.0</span>
       <button class="icon-btn" type="button" aria-label="Pengaturan" onclick="showMessage('Semua sistem aktif real-time.','info')">⚙</button>
     </div>
   </header>
 
   <section class="hero">
     <div class="hero-copy">
-      <h2>Nitro<span>Home V4</span></h2>
-      <p>NitroHome V4 Pusat komando smart home satu halaman: akses pintu NFC, remote open dari HP, RF scanner 315–915 MHz, WiFi scanner real-time terhubung ESP32 + paket data HP, pattern engine UID, dan Quad RF Jammer 4× nRF24 via MQTT, real-time, responsif.</p>
+      <h2>Nitro<span>Home V5</span></h2>
+      <p>NitroHome V5 Pusat komando smart home satu halaman: akses pintu NFC real-time, remote open dari HP, RF scanner 315–915 MHz, WiFi scanner real-time terhubung ESP32 + paket data HP, pattern engine UID, dan Quad RF Jammer 4× nRF24 via MQTT. Semua scanner kini benar-benar real-time dan saling terhubung.</p>
     </div>
     <div class="hero-logo" aria-hidden="true"></div>
   </section>
@@ -575,6 +584,21 @@ body:after{
 
   <div id="resultBox" class="message" role="status" aria-live="polite"></div>
 
+  <!-- ===== PANEL NFC LIVE LOG (BARU v20.0) ===== -->
+  <section class="panel" id="nfcLivePanel">
+    <h3 class="panel-title">NFC Live Scanner <small>Real-time • Web NFC • Auto Verify</small></h3>
+    <div class="stats">
+      <div class="stat"><p>Total Scan</p><strong id="nfcTotalScan" class="green">0</strong></div>
+      <div class="stat"><p>Terdaftar</p><strong id="nfcTotalOk" class="green">0</strong></div>
+      <div class="stat"><p>Ditolak</p><strong id="nfcTotalBad" class="red">0</strong></div>
+    </div>
+    <div class="scan-btn-row">
+      <button id="nfcLiveStartBtn" class="btn-start" type="button">▶ Mulai NFC Live</button>
+      <button id="nfcLiveStopBtn" class="btn-stop" type="button" disabled>⏹ Stop NFC Live</button>
+    </div>
+    <div class="nfc-log" id="nfcLiveLog"><div class="log-line"><span class="log-time">--:--:--</span><span class="log-info">Menunggu kartu NFC...</span></div></div>
+  </section>
+
   <section class="panel">
     <h3 class="panel-title">Ringkasan Kartu <small>Otomatis Terpisah</small></h3>
     <div class="stats">
@@ -594,29 +618,24 @@ body:after{
     </div>
   </section>
 
-  <!-- ===== PANEL BARU: DUPLIKAT KARTU AKSES NFC (ASLI → BARU) ===== -->
+  <!-- ===== PANEL DUPLIKAT KARTU AKSES NFC ===== -->
   <section class="panel" id="cardClonePanel">
     <h3 class="panel-title">Duplikat Kartu Akses NFC <small>Read Asli → Write Baru</small></h3>
-
     <div class="stats">
       <div class="stat"><p>Kartu Asli</p><strong id="cloneSrcUid" class="gray">—</strong></div>
       <div class="stat"><p>Kartu Baru</p><strong id="cloneTgtUid" class="gray">—</strong></div>
       <div class="stat"><p>Status Clone</p><strong id="cloneStatus" class="gray">IDLE</strong></div>
     </div>
-
     <div class="scan-btn-row" style="margin-top:14px">
       <button id="cloneReadBtn" class="btn-start" type="button">📖 Baca Kartu Asli</button>
       <button id="cloneWriteBtn" class="btn-start" type="button" disabled style="background:linear-gradient(100deg,#0799f4,#0064ed)">💳 Tulis ke Kartu Baru</button>
       <button id="cloneResetBtn" class="btn-stop" type="button" style="background:linear-gradient(100deg,#6b7280,#374151)">↺ Reset</button>
     </div>
-
     <div class="pattern-row" style="margin-top:14px">
       <input id="cloneUidInput" placeholder="UID kartu baru (opsional, mis. C97F2F99)" />
       <button id="cloneManualBtn" type="button">Set UID Manual</button>
     </div>
-
     <pre id="cloneResult" class="pattern-result">Tempelkan kartu akses ASLI ke reader NFC, lalu tekan "Baca Kartu Asli".</pre>
-
     <div class="list-card ok" style="margin-top:14px">
       <h4>Data Kartu Asli (Dump)</h4>
       <ul id="cloneDumpList"><li class="empty">Belum ada data</li></ul>
@@ -657,7 +676,7 @@ body:after{
     <pre id="rfResult" class="pattern-result">Scanner mati. Tekan "Nyalakan Scanner" untuk mulai mencari sinyal RF...</pre>
   </section>
 
-  <!-- ===== PANEL BARU: WIFI SCANNER LENGKAP & DETAIL ===== -->
+  <!-- ===== PANEL WIFI SCANNER LENGKAP & DETAIL ===== -->
   <section class="panel" id="wifiScannerPanel">
     <h3 class="panel-title">WiFi Scanner <small>2.4GHz • 5GHz • SSID • RSSI • Channel • BSSID • ESP32 + Paket Data HP</small></h3>
     <div class="stats">
@@ -693,7 +712,7 @@ body:after{
     <pre id="regResult" class="pattern-result">Belum ada remote terdaftar.</pre>
   </section>
 
-  <!-- ===== PANEL: REMOTE MASTER CONTROL ===== -->
+  <!-- ===== PANEL REMOTE MASTER CONTROL ===== -->
   <section class="panel" id="remoteMasterPanel">
     <h3 class="panel-title">Remote Master Control <small>⚡ NYALAKAN SEMUA • ON/OFF • Clone</small></h3>
     <div class="stats">
@@ -701,41 +720,33 @@ body:after{
       <div class="stat"><p>Total Clone</p><strong id="dupClones" class="green">0</strong></div>
       <div class="stat"><p>Mode Duplikat</p><strong id="dupMode" class="gray">OFF</strong></div>
     </div>
-
     <div class="scan-btn-row" style="margin-top:16px">
       <button id="fireAllBtn" class="btn-start" type="button" style="background:linear-gradient(100deg,#14df78,#0a9e54);font-size:15px;padding:18px;box-shadow:0 8px 28px rgba(20,223,120,.35)">⚡ NYALAKAN SEMUA REMOTE</button>
       <button id="fireStopBtn" class="btn-stop" type="button" disabled style="font-size:15px;padding:18px">⏹ STOP SEMUA</button>
     </div>
-
     <div class="scan-btn-row">
       <button id="dupOnBtn" class="btn-start" type="button">🟢 ON Duplikat</button>
       <button id="dupOffBtn" class="btn-stop" type="button" disabled>🔴 OFF Duplikat</button>
     </div>
-
     <div class="pattern-row" style="margin-top:14px">
       <input id="dupSource" placeholder="Nama remote sumber (mis. Remote Motor Honda Beat)" />
       <input id="dupTarget" placeholder="Nama remote hasil clone" />
       <button id="dupBtn" type="button">Clone</button>
     </div>
-
     <div class="scan-btn-row">
       <button id="dupAllBtn" type="button" class="btn-start" style="background:linear-gradient(100deg,#0799f4,#0064ed)">Clone Semua</button>
       <button id="dupLibBtn" type="button" class="btn-start" style="background:linear-gradient(100deg,#f59e0b,#b45309)">Load Library</button>
     </div>
-
     <div class="pattern-row" style="margin-top:14px">
       <input id="dupQuery" placeholder="Kata kunci: honda / avanza / pagar / ac / tv" />
       <button id="dupQueryBtn" type="button">Cari</button>
       <button id="dupRefreshBtn" type="button" style="background:linear-gradient(100deg,#16c9ed,#0a7bb3)">Refresh</button>
     </div>
-
     <pre id="dupResult" class="pattern-result">Siap. Tekan "⚡ NYALAKAN SEMUA REMOTE" untuk memicu semua remote terdaftar, atau "ON Duplikat" untuk mengaktifkan mode clone.</pre>
-
     <div class="list-card ok" style="margin-top:14px">
       <h4>Remote Terdaftar (Live)</h4>
       <ul id="dupList"><li class="empty">Memuat...</li></ul>
     </div>
-
     <div class="list-card no" style="margin-top:14px">
       <h4>Riwayat Nyalakan (Live)</h4>
       <ul id="fireList"><li class="empty">Belum ada</li></ul>
@@ -764,12 +775,10 @@ body:after{
       <div class="stat"><p>Mode Aktif</p><strong id="jamMode" class="gray">r</strong></div>
       <div class="stat"><p>Modul</p><strong id="jamModules" class="gray">4× nRF24</strong></div>
     </div>
-
     <div class="scan-btn-row">
       <button id="jamStartBtn" class="btn-start" type="button">▶ Start Jammer</button>
       <button id="jamStopBtn" class="btn-stop" type="button" disabled>⏹ Stop Jammer</button>
     </div>
-
     <div class="mode-grid" id="jamTopModeGrid">
       <button class="mode-btn active" data-mode="r" type="button">Random</button>
       <button class="mode-btn" data-mode="w" type="button">WiFi</button>
@@ -780,14 +789,12 @@ body:after{
       <button class="mode-btn" data-mode="f" type="button">Full Spectrum</button>
       <button class="mode-btn" data-mode="?" type="button">Help</button>
     </div>
-
     <pre id="jamResult" class="pattern-result">Menghubungkan MQTT...</pre>
   </section>
 
   <!-- ===================== PANEL JAMMER DETAIL ===================== -->
   <section class="panel" id="jammerDetailPanel">
     <h3 class="panel-title">Quad Jammer Lengkap <small>Real-time Jammer</small></h3>
-
     <div class="jam-status-grid">
       <div class="jam-status-cell"><p>Online</p><strong id="jdOnline" class="gray">—</strong></div>
       <div class="jam-status-cell"><p>Active</p><strong id="jdActive" class="gray">—</strong></div>
@@ -798,21 +805,18 @@ body:after{
       <div class="jam-status-cell"><p>Hops/s</p><strong id="jdHopsS" class="gray">—</strong></div>
       <div class="jam-status-cell"><p>TX Error</p><strong id="jdTxErr" class="gray">—</strong></div>
     </div>
-
     <div class="jam-grid">
       <div class="jam-channel" id="jdCh0"><div class="ch-label">Radio 0</div><div class="ch-value">—</div><div class="ch-bar" style="width:0%"></div></div>
       <div class="jam-channel" id="jdCh1"><div class="ch-label">Radio 1</div><div class="ch-value">—</div><div class="ch-bar" style="width:0%"></div></div>
       <div class="jam-channel" id="jdCh2"><div class="ch-label">Radio 2</div><div class="ch-value">—</div><div class="ch-bar" style="width:0%"></div></div>
       <div class="jam-channel" id="jdCh3"><div class="ch-label">Radio 3</div><div class="ch-value">—</div><div class="ch-bar" style="width:0%"></div></div>
     </div>
-
     <div class="jam-radio-row" id="jdRadioRow">
       <button class="jam-radio" data-idx="0" type="button"><span class="dot"></span>R0</button>
       <button class="jam-radio" data-idx="1" type="button"><span class="dot"></span>R1</button>
       <button class="jam-radio" data-idx="2" type="button"><span class="dot"></span>R2</button>
       <button class="jam-radio" data-idx="3" type="button"><span class="dot"></span>R3</button>
     </div>
-
     <div class="jam-controls">
       <div class="jam-control">
         <label>PA Level</label>
@@ -834,7 +838,6 @@ body:after{
         <button id="jdRateBtn" type="button">Set Rate</button>
       </div>
     </div>
-
     <div class="jam-controls">
       <div class="jam-control">
         <label>Channel Manual (Radio 0-3)</label>
@@ -848,7 +851,6 @@ body:after{
         <button id="jdChAllBtn" type="button">Set All Channel</button>
       </div>
     </div>
-
     <div class="jam-controls">
       <div class="jam-control">
         <label>Burst (off sementara)</label>
@@ -864,7 +866,6 @@ body:after{
         <button id="jdProfileReset" type="button" style="background:linear-gradient(100deg,#6b7280,#374151)">Reset</button>
       </div>
     </div>
-
     <h4 style="margin:18px 0 8px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#8f97a8">Semua Mode (16)</h4>
     <div class="mode-grid" id="jdModeGrid">
       <button class="mode-btn" data-mode="r" type="button">Random</button>
@@ -884,16 +885,13 @@ body:after{
       <button class="mode-btn" data-mode="p" type="button">Pulse</button>
       <button class="mode-btn" data-mode="m" type="button">Manual</button>
     </div>
-
     <div class="scan-btn-row" style="margin-top:14px">
       <button id="jdScanBtn" class="btn-start" type="button" style="background:linear-gradient(100deg,#16c9ed,#0a7bb3)">🔍 Scan Channel</button>
       <button id="jdHopsBtn" class="btn-start" type="button" style="background:linear-gradient(100deg,#8b5cf6,#5b21b6)">📊 Hops</button>
       <button id="jdPingBtn" class="btn-start" type="button" style="background:linear-gradient(100deg,#f59e0b,#b45309)">📡 Ping</button>
     </div>
-
     <h4 style="margin:18px 0 8px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#8f97a8">Log Perintah</h4>
     <div class="jam-log" id="jdLog"><div class="log-line"><span class="log-time">--:--:--</span><span class="log-cmd">Menunggu koneksi MQTT...</span></div></div>
-
     <h4 style="margin:18px 0 8px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#8f97a8">Raw JSON Status</h4>
     <pre id="jdRawJson" class="pattern-result">Belum ada data.</pre>
   </section>
@@ -907,14 +905,49 @@ body:after{
 </main>
 
 <script>
-/* ===== ELEMEN LAMA (TIDAK DIUBAH) ===== */
+/* ===== UTIL ===== */
+function showMessage(html, type = "info") {
+  const resultBox = document.getElementById("resultBox");
+  resultBox.innerHTML = html;
+  resultBox.className = `message show ${type}`;
+  resultBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+async function fastFetch(url, opts = {}) {
+  try {
+    const res = await fetch(url, {
+      cache: "no-store",
+      ...opts,
+      headers: { "Content-Type": "application/json", ...(opts.headers || {}) }
+    });
+    const text = await res.text();
+    try { return { ok: res.ok, status: res.status, data: JSON.parse(text) }; }
+    catch { return { ok: res.ok, status: res.status, data: null, raw: text.slice(0, 200) }; }
+  } catch (e) {
+    return { ok: false, status: 0, data: null, raw: e.message };
+  }
+}
+function getClientMeta(source = "hp_nfc") {
+  const ua = navigator.userAgent || "unknown";
+  const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection || null;
+  return {
+    source, userAgent: ua, platform: navigator.platform || "unknown",
+    language: navigator.language || "unknown", online: navigator.onLine,
+    connectionType: conn ? (conn.effectiveType || conn.type || "unknown") : "unknown",
+    downlinkMbps: conn && conn.downlink ? conn.downlink : null,
+    rttMs: conn && conn.rtt ? conn.rtt : null,
+    screen: `${screen.width}x${screen.height}`, dpr: window.devicePixelRatio || 1,
+    timezone: (function(){ try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "unknown"; } catch(_) { return "unknown"; } })(),
+    timestamp: new Date().toISOString()
+  };
+}
+
+/* ===== ELEMEN ===== */
 const statusIcon   = document.getElementById("statusIcon");
 const statusText   = document.getElementById("statusText");
 const subText      = document.getElementById("subText");
 const scanBtn      = document.getElementById("scanButton");
 const scanBtnText  = document.getElementById("scanButtonText");
 const openBtn      = document.getElementById("openButton");
-const resultBox    = document.getElementById("resultBox");
 const scanRing     = document.getElementById("scanRing");
 const scanTitle    = document.getElementById("scanTitle");
 const scanHint     = document.getElementById("scanHint");
@@ -928,7 +961,6 @@ const patternBtn   = document.getElementById("patternBtn");
 const patternResult= document.getElementById("patternResult");
 const deviceMeta   = document.getElementById("deviceMeta");
 const cardMeta     = document.getElementById("cardMeta");
-
 const rfFreq     = document.getElementById("rfFreq");
 const rfProto    = document.getElementById("rfProto");
 const rfStatus   = document.getElementById("rfStatus");
@@ -936,47 +968,23 @@ const rfResult   = document.getElementById("rfResult");
 const rfStartBtn = document.getElementById("rfStartBtn");
 const rfStopBtn  = document.getElementById("rfStopBtn");
 const rfSignalBar= document.getElementById("rfSignalBar");
-
 const regFreq   = document.getElementById("regFreq");
 const regCode   = document.getElementById("regCode");
 const regName   = document.getElementById("regName");
 const regBtn    = document.getElementById("regBtn");
 const regResult = document.getElementById("regResult");
-
 const tapUid      = document.getElementById("tapUid");
 const tapMode     = document.getElementById("tapMode");
 const tapStatus   = document.getElementById("tapStatus");
 const tapUidInput = document.getElementById("tapUidInput");
 const tapBtn      = document.getElementById("tapBtn");
 const tapResult   = document.getElementById("tapResult");
-
 const jamStatus   = document.getElementById("jamStatus");
 const jamMode     = document.getElementById("jamMode");
 const jamStartBtn = document.getElementById("jamStartBtn");
 const jamStopBtn  = document.getElementById("jamStopBtn");
 const jamResult   = document.getElementById("jamResult");
 const modeBtns    = document.querySelectorAll("#jamTopModeGrid .mode-btn");
-
-/* ===== ELEMEN WIFI SCANNER (TAMBAHAN v19.0) ===== */
-const wifiCountEl   = document.getElementById("wifiCount");
-const wifiSsidEl    = document.getElementById("wifiActiveSsid");
-const wifiStatusEl  = document.getElementById("wifiStatus");
-const wifiConnTypeEl= document.getElementById("wifiConnType");
-const wifiDownlinkEl= document.getElementById("wifiDownlink");
-const wifiRttEl     = document.getElementById("wifiRtt");
-const wifiStartBtn  = document.getElementById("wifiStartBtn");
-const wifiStopBtn   = document.getElementById("wifiStopBtn");
-const wifiLoadBtn   = document.getElementById("wifiLoadBtn");
-const wifiExportBtn = document.getElementById("wifiExportBtn");
-const wifiListEl    = document.getElementById("wifiList");
-const wifiResultEl  = document.getElementById("wifiResult");
-
-/* ===== PESAN ===== */
-function showMessage(html, type = "info") {
-  resultBox.innerHTML = html;
-  resultBox.className = `message show ${type}`;
-  resultBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
-}
 
 /* ===== STATE UI ===== */
 function setState(state) {
@@ -1010,42 +1018,7 @@ function setState(state) {
   }
 }
 
-function getClientMeta(source = "hp_nfc") {
-  const ua = navigator.userAgent || "unknown";
-  const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection || null;
-  return {
-    source,
-    userAgent: ua,
-    platform: navigator.platform || "unknown",
-    language: navigator.language || "unknown",
-    online: navigator.onLine,
-    connectionType: conn ? (conn.effectiveType || conn.type || "unknown") : "unknown",
-    downlinkMbps: conn && conn.downlink ? conn.downlink : null,
-    rttMs: conn && conn.rtt ? conn.rtt : null,
-    screen: `${screen.width}x${screen.height}`,
-    dpr: window.devicePixelRatio || 1,
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "unknown",
-    timestamp: new Date().toISOString()
-  };
-}
-
-/* ===== FAST FETCH ===== */
-async function fastFetch(url, opts = {}) {
-  try {
-    const res = await fetch(url, {
-      cache: "no-store",
-      ...opts,
-      headers: { "Content-Type": "application/json", ...(opts.headers || {}) }
-    });
-    const text = await res.text();
-    try { return { ok: res.ok, status: res.status, data: JSON.parse(text) }; }
-    catch { return { ok: res.ok, status: res.status, data: null, raw: text.slice(0, 200) }; }
-  } catch (e) {
-    return { ok: false, status: 0, data: null, raw: e.message };
-  }
-}
-
-/* ===== API NFC/RF ===== */
+/* ===== VERIFY CARD ===== */
 async function verifyCard(uid, source) {
   const clientMeta = getClientMeta(source);
   const res = await fastFetch("/api/verify", {
@@ -1073,7 +1046,132 @@ async function refreshLists() {
     : `<li class="empty">Kosong</li>`;
 }
 
-/* ===== SCAN NFC ===== */
+/* ============================================================
+   NFC LIVE SCANNER (REAL-TIME + FALLBACK SIMULASI)
+   ============================================================ */
+let nfcLiveActive = false;
+let nfcReader = null;
+let nfcTotalScan = 0, nfcTotalOk = 0, nfcTotalBad = 0;
+
+const nfcTotalScanEl = document.getElementById("nfcTotalScan");
+const nfcTotalOkEl   = document.getElementById("nfcTotalOk");
+const nfcTotalBadEl  = document.getElementById("nfcTotalBad");
+const nfcLiveStartBtn= document.getElementById("nfcLiveStartBtn");
+const nfcLiveStopBtn = document.getElementById("nfcLiveStopBtn");
+const nfcLiveLogEl   = document.getElementById("nfcLiveLog");
+
+function nfcLog(msg, type = "info") {
+  const t = new Date().toTimeString().slice(0, 8);
+  const line = document.createElement("div");
+  line.className = "log-line";
+  line.innerHTML = `<span class="log-time">${t}</span><span class="log-${type}">${msg}</span>`;
+  nfcLiveLogEl.appendChild(line);
+  while (nfcLiveLogEl.children.length > 80) nfcLiveLogEl.removeChild(nfcLiveLogEl.firstChild);
+  nfcLiveLogEl.scrollTop = nfcLiveLogEl.scrollHeight;
+}
+
+function updateNfcStats() {
+  nfcTotalScanEl.textContent = nfcTotalScan;
+  nfcTotalOkEl.textContent   = nfcTotalOk;
+  nfcTotalBadEl.textContent  = nfcTotalBad;
+}
+
+async function handleNfcUid(uid, source = "nfc_live") {
+  uid = uid.replace(/[^0-9A-Fa-f]/g, "").toUpperCase();
+  if (!uid) return;
+  nfcTotalScan++; updateNfcStats();
+  nfcLog(`Kartu terdeteksi: ${uid}`, "info");
+
+  const data = await verifyCard(uid, source);
+  cardMeta.textContent = JSON.stringify({
+    uid, granted: data.granted, message: data.message,
+    source: data.source, timestamp: new Date().toISOString(), meta: data.meta
+  }, null, 2);
+
+  if (data.granted) {
+    nfcTotalOk++; updateNfcStats();
+    setState("granted");
+    showMessage(`<b>UID:</b> ${uid}<br><b>Status:</b> ${data.message}`, "success");
+    nfcLog(`AKSES DITERIMA: ${uid}`, "ok");
+    if (navigator.vibrate) navigator.vibrate([100, 50, 200]);
+    if (typeof doorStatus !== "undefined") doorStatus.textContent = "TERBUKA";
+  } else {
+    nfcTotalBad++; updateNfcStats();
+    setState("denied");
+    showMessage(`<b>UID:</b> ${uid}<br><b>Status:</b> ${data.message}`, "error");
+    nfcLog(`AKSES DITOLAK: ${uid}`, "bad");
+    if (navigator.vibrate) navigator.vibrate(300);
+    await fastFetch("/api/cards", {
+      method: "POST",
+      body: JSON.stringify({ uid, action: "add_unknown", meta: data.meta })
+    });
+  }
+  refreshLists();
+  // reset state setelah 2 detik
+  setTimeout(() => { if (nfcLiveActive) setState("idle"); }, 2200);
+}
+
+async function startNfcLive() {
+  if (nfcLiveActive) return;
+  if (!("NDEFReader" in window)) {
+    nfcLog("⚠️ Web NFC tidak didukung browser ini. Gunakan Chrome Android via HTTPS.", "bad");
+    showMessage("Web NFC tidak didukung. Mode simulasi tersedia di panel Tap HP.", "error");
+    // fallback: simulasi periodik kartu acak
+    nfcLiveActive = true;
+    nfcLiveStartBtn.disabled = true;
+    nfcLiveStopBtn.disabled = false;
+    nfcLog("Mode SIMULASI aktif (tanpa Web NFC).", "info");
+    setInterval(async () => {
+      if (!nfcLiveActive) return;
+      const fakeUid = Array.from({ length: 8 }, () => "0123456789ABCDEF"[Math.floor(Math.random() * 16)]).join("");
+      await handleNfcUid(fakeUid, "sim_nfc");
+    }, 4000);
+    return;
+  }
+  try {
+    const ndef = new NDEFReader();
+    await ndef.scan();
+    nfcReader = ndef;
+    nfcLiveActive = true;
+    nfcLiveStartBtn.disabled = true;
+    nfcLiveStopBtn.disabled = false;
+    scanRing.classList.add("scanning");
+    scanTitle.innerHTML = 'Menunggu <span class="red">Kartu/HP NFC...</span>';
+    nfcLog("NFC Live Scanner aktif. Tempelkan kartu...", "info");
+    showMessage("NFC Live Scanner aktif. Tempelkan kartu atau HP ke belakang ponsel.", "info");
+
+    ndef.onreading = async ({ serialNumber, message }) => {
+      const uid = serialNumber.replace(/:/g, "").toUpperCase();
+      await handleNfcUid(uid, "hp_nfc");
+      const records = message ? message.records.map(r => r.recordType) : [];
+      cardMeta.textContent = JSON.stringify({
+        uid, granted: true, records, source: "hp_nfc",
+        timestamp: new Date().toISOString(), meta: getClientMeta("hp_nfc")
+      }, null, 2);
+    };
+    ndef.onreadingerror = () => {
+      nfcLog("Gagal membaca kartu. Coba tempelkan ulang.", "bad");
+    };
+  } catch (err) {
+    nfcLog("Gagal memulai NFC: " + err.message, "bad");
+    showMessage("Gagal memulai NFC: " + err.message, "error");
+  }
+}
+
+function stopNfcLive() {
+  if (!nfcLiveActive) return;
+  nfcLiveActive = false;
+  nfcLiveStartBtn.disabled = false;
+  nfcLiveStopBtn.disabled = true;
+  scanRing.classList.remove("scanning");
+  if (nfcReader) { try { nfcReader.onreading = null; } catch(_) {} nfcReader = null; }
+  nfcLog("NFC Live Scanner dihentikan.", "info");
+}
+
+nfcLiveStartBtn.addEventListener("click", startNfcLive);
+nfcLiveStopBtn.addEventListener("click", stopNfcLive);
+
+/* ===== SCAN NFC TOMBOL UTAMA ===== */
 async function startScan() {
   if (!("NDEFReader" in window)) {
     showMessage("⚠️ Browser tidak mendukung Web NFC.<br>Gunakan <b>Chrome Android</b> via <b>HTTPS</b>.", "error");
@@ -1088,40 +1186,13 @@ async function startScan() {
     scanTitle.innerHTML = 'Menunggu <span class="red">Kartu/HP NFC...</span>';
     scanHint.textContent = "Dekatkan kartu atau tag NFC ke belakang HP";
     showMessage("Pemindaian aktif. Dekatkan kartu atau tag NFC ke ponsel.", "info");
-
     ndef.onreading = async ({ serialNumber, message }) => {
       const uid = serialNumber.replace(/:/g, "").toUpperCase();
-      const data = await verifyCard(uid, "hp_nfc");
-
-      cardMeta.textContent = JSON.stringify({
-        uid,
-        granted: data.granted,
-        message: data.message,
-        source: data.source,
-        timestamp: new Date().toISOString(),
-        meta: data.meta
-      }, null, 2);
-
-      if (data.granted) {
-        setState("granted");
-        showMessage(`<b>UID:</b> ${uid}<br><b>Status:</b> ${data.message}`, "success");
-        if (navigator.vibrate) navigator.vibrate([100, 50, 200]);
-      } else {
-        setState("denied");
-        showMessage(`<b>UID:</b> ${uid}<br><b>Status:</b> ${data.message}`, "error");
-        if (navigator.vibrate) navigator.vibrate(300);
-        await fastFetch("/api/cards", {
-          method: "POST",
-          body: JSON.stringify({ uid, action: "add_unknown", meta: data.meta })
-        });
-      }
-
-      refreshLists();
+      await handleNfcUid(uid, "hp_nfc");
       scanBtn.disabled = false;
       scanBtnText.textContent = "Pindai Ulang";
       scanRing.classList.remove("scanning");
     };
-
     ndef.onreadingerror = () => {
       showMessage("Gagal membaca. Tempelkan ulang.", "error");
       scanBtn.disabled = false;
@@ -1168,7 +1239,7 @@ async function analyzePattern() {
     `range      : ${(d.range || []).join(", ")}`;
 }
 
-/* ===== RF SCANNER ===== */
+/* ===== RF SCANNER (REAL-TIME) ===== */
 let rfScanActive = false;
 let rfScanTimer  = null;
 
@@ -1264,21 +1335,17 @@ async function cloneReadCard() {
     cloneStatus.textContent = "READING...";
     cloneStatus.className = "green";
     cloneResult.textContent = "Tempelkan kartu ASLI ke belakang HP...";
-
     const ndef = new NDEFReader();
     await ndef.scan();
     cloneReader = ndef;
-
     ndef.onreading = async ({ serialNumber, message }) => {
       const uid = serialNumber.replace(/:/g, "").toUpperCase();
       cloneSrcUid.textContent = uid;
       cloneSrcUid.className = "green";
-
       const res = await fastFetch("/api/clone", {
         method: "POST",
         body: JSON.stringify({ action: "read", uid, records: message ? message.records.length : 0 })
       });
-
       cloneDump = res.data || { uid, blocks: [], source: "web_nfc" };
       cloneResult.textContent = JSON.stringify(cloneDump, null, 2);
       renderCloneDump(cloneDump);
@@ -1287,7 +1354,6 @@ async function cloneReadCard() {
       cloneStatus.className = "green";
       if (navigator.vibrate) navigator.vibrate([80, 40, 120]);
     };
-
     ndef.onreadingerror = () => {
       cloneResult.textContent = "❌ Gagal baca kartu. Tempelkan ulang.";
       cloneStatus.textContent = "ERROR";
@@ -1301,30 +1367,16 @@ async function cloneReadCard() {
 }
 
 async function cloneWriteCard() {
-  if (!cloneDump) {
-    cloneResult.textContent = "⚠️ Baca kartu asli dulu.";
-    return;
-  }
+  if (!cloneDump) { cloneResult.textContent = "⚠️ Baca kartu asli dulu."; return; }
   const targetUid = (cloneUidInput.value || "").replace(/[^0-9A-Fa-f]/g, "").toUpperCase();
-  if (!targetUid) {
-    cloneResult.textContent = "⚠️ Isi UID kartu baru atau kosongkan untuk pakai UID asli.";
-    return;
-  }
-
+  if (!targetUid) { cloneResult.textContent = "⚠️ Isi UID kartu baru atau kosongkan untuk pakai UID asli."; return; }
   cloneStatus.textContent = "WRITING...";
   cloneStatus.className = "green";
   cloneResult.textContent = "Tempelkan kartu BARU ke reader...";
-
   const res = await fastFetch("/api/clone", {
     method: "POST",
-    body: JSON.stringify({
-      action: "write",
-      sourceUid: cloneDump.uid,
-      targetUid,
-      blocks: cloneDump.blocks || []
-    })
+    body: JSON.stringify({ action: "write", sourceUid: cloneDump.uid, targetUid, blocks: cloneDump.blocks || [] })
   });
-
   if (res.data && res.data.success) {
     cloneTgtUid.textContent = targetUid;
     cloneTgtUid.className = "green";
@@ -1375,9 +1427,7 @@ cloneResetBtn.addEventListener("click", cloneReset);
 cloneManualBtn.addEventListener("click", cloneSetManualUid);
 
 /* ============================================================
-   WIFI SCANNER v19.0 — REAL-TIME NYATA
-   Terhubung ke: ESP32 (via /api/wifi), /api/wifi v18.0,
-   paket data HP (navigator.connection), fallback berlapis.
+   WIFI SCANNER v20.0 — REAL-TIME NYATA
    ============================================================ */
 let wifiScanActive = false;
 let wifiScanTimer  = null;
@@ -1386,7 +1436,19 @@ let wifiSource     = "none";
 let wifiLastScan   = null;
 let wifiPhoneInfo  = null;
 
-/* ===== Helper: baca paket data handphone ===== */
+const wifiCountEl   = document.getElementById("wifiCount");
+const wifiSsidEl    = document.getElementById("wifiActiveSsid");
+const wifiStatusEl  = document.getElementById("wifiStatus");
+const wifiConnTypeEl= document.getElementById("wifiConnType");
+const wifiDownlinkEl= document.getElementById("wifiDownlink");
+const wifiRttEl     = document.getElementById("wifiRtt");
+const wifiStartBtn  = document.getElementById("wifiStartBtn");
+const wifiStopBtn   = document.getElementById("wifiStopBtn");
+const wifiLoadBtn   = document.getElementById("wifiLoadBtn");
+const wifiExportBtn = document.getElementById("wifiExportBtn");
+const wifiListEl    = document.getElementById("wifiList");
+const wifiResultEl  = document.getElementById("wifiResult");
+
 function readPhoneNetworkInfo() {
   const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection || null;
   let lastApiLatencyMs = null;
@@ -1395,7 +1457,6 @@ function readPhoneNetworkInfo() {
     const apiEntry = perf.reverse().find(e => e.name && e.name.includes("/api/wifi"));
     if (apiEntry) lastApiLatencyMs = Math.round(apiEntry.duration);
   } catch (_) {}
-
   const phone = {
     online: navigator.onLine,
     effectiveType: conn ? (conn.effectiveType || null) : null,
@@ -1405,14 +1466,11 @@ function readPhoneNetworkInfo() {
     rttMs: conn ? (conn.rtt != null ? conn.rtt : null) : null,
     saveData: conn ? !!conn.saveData : false,
     connectionClass: conn ? (conn.effectiveType || conn.type || "unknown") : "unknown",
-    userAgent: navigator.userAgent,
-    language: navigator.language || "unknown",
-    platform: navigator.platform || "unknown",
-    screen: `${screen.width}x${screen.height}`,
+    userAgent: navigator.userAgent, language: navigator.language || "unknown",
+    platform: navigator.platform || "unknown", screen: `${screen.width}x${screen.height}`,
     dpr: window.devicePixelRatio || 1,
     timezone: (function(){ try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "unknown"; } catch(_) { return "unknown"; } })(),
-    lastApiLatencyMs,
-    timestamp: new Date().toISOString()
+    lastApiLatencyMs, timestamp: new Date().toISOString()
   };
   wifiPhoneInfo = phone;
   return phone;
@@ -1433,7 +1491,6 @@ function wsEscape(s) {
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   }[c]));
 }
-
 function clampRssi(r) {
   if (r == null || r === "") return null;
   const n = Number(r);
@@ -1442,7 +1499,6 @@ function clampRssi(r) {
   if (n < -100) return -100;
   return Math.round(n);
 }
-
 function cleanBand(band, channel) {
   const b = String(band || "").toLowerCase();
   if (b.includes("5ghz")) return "5GHz";
@@ -1454,18 +1510,15 @@ function cleanBand(band, channel) {
   if (channel && channel <= 14) return "2.4GHz";
   return "?";
 }
-
 function cleanSource(s) {
   const v = String(s || "").toLowerCase();
   if (["esp32", "server", "phone", "browser", "client", "manual"].includes(v)) return v;
   return "browser";
 }
-
 function cleanNet(n) {
   if (!n || typeof n !== "object") return null;
   const ssidRaw = String(n.ssid == null ? "" : n.ssid).replace(/[\u0000-\u001F\u007F]/g, "").trim().slice(0, 64);
   const ssid = ssidRaw || "(hidden)";
-
   let bssid = String(n.bssid || "").toUpperCase().trim();
   if (/^(LOCAL|HP-CELLULAR|CELLULAR|PHONE|BROWSER)$/.test(bssid)) {
     bssid = bssid.toLowerCase();
@@ -1473,32 +1526,27 @@ function cleanNet(n) {
     bssid = bssid.replace(/[^0-9A-F:.-]/g, "").slice(0, 17);
   }
   if (!bssid) bssid = "local";
-
   const channel = Number.isFinite(Number(n.channel)) ? Math.round(Number(n.channel)) : null;
   const rssi = clampRssi(n.rssi);
   const band = cleanBand(n.band, channel);
   const security = String(n.security || n.auth || "OPEN").toUpperCase().slice(0, 12) || "OPEN";
   const source = cleanSource(n.source);
-
   return {
     id: bssid + "|" + ssid + "|" + (channel || 0),
     ssid, bssid, channel, band, rssi, security,
-    hidden: ssid === "(hidden)",
-    source,
+    hidden: ssid === "(hidden)", source,
     count: Number.isFinite(Number(n.count)) ? Number(n.count) : 1,
     seenAt: n.seenAt || new Date().toISOString()
   };
 }
-
 function dedupeSort(list) {
   const map = new Map();
   for (const raw of list) {
     const n = cleanNet(raw);
     if (!n) continue;
     const prev = map.get(n.id);
-    if (!prev) {
-      map.set(n.id, n);
-    } else {
+    if (!prev) map.set(n.id, n);
+    else {
       if (n.rssi != null && (prev.rssi == null || n.rssi > prev.rssi)) prev.rssi = n.rssi;
       prev.count = (prev.count || 1) + (n.count || 1);
       prev.seenAt = n.seenAt || prev.seenAt;
@@ -1509,13 +1557,11 @@ function dedupeSort(list) {
     .sort((a, b) => (b.rssi == null ? -999 : b.rssi) - (a.rssi == null ? -999 : a.rssi))
     .slice(0, 200);
 }
-
 function wifiBadgeClass(src) {
   if (src === "esp32" || src === "server") return "";
   if (src === "phone") return "phone";
   return "sim";
 }
-
 function renderWifiList(list, source) {
   if (!wifiListEl) return;
   if (!list || !list.length) {
@@ -1544,7 +1590,6 @@ function renderWifiList(list, source) {
     wifiListEl.appendChild(row);
   });
 }
-
 function updateWifiStats(networks, source) {
   if (wifiCountEl) wifiCountEl.textContent = networks.length;
   if (wifiSsidEl) wifiSsidEl.textContent = (networks[0] && networks[0].ssid) || "—";
@@ -1557,7 +1602,6 @@ function updateWifiStats(networks, source) {
   if (wifiDownlinkEl) wifiDownlinkEl.textContent = phone.downlinkMbps != null ? phone.downlinkMbps + " Mbps" : "—";
   if (wifiRttEl) wifiRttEl.textContent = phone.rttMs != null ? phone.rttMs + " ms" : "—";
 }
-
 async function fetchServerScan(forceScan) {
   try {
     const url = forceScan ? "/api/wifi?scan=1" : "/api/wifi";
@@ -1565,23 +1609,14 @@ async function fetchServerScan(forceScan) {
     if (!r.ok) return null;
     const data = await r.json();
     if (data && Array.isArray(data.networks)) {
-      return {
-        networks: data.networks,
-        source: data.source || (forceScan ? "esp32" : "server"),
-        phoneInfo: data.phoneInfo || null,
-        raw: data
-      };
+      return { networks: data.networks, source: data.source || (forceScan ? "esp32" : "server"), phoneInfo: data.phoneInfo || null, raw: data };
     }
     return null;
-  } catch (_) {
-    return null;
-  }
+  } catch (_) { return null; }
 }
-
 async function wifiScanOnce(forceScan) {
   const phone = readPhoneNetworkInfo();
   await pushPhoneInfoToServer(phone);
-
   let srv = await fetchServerScan(forceScan);
   if (srv && srv.networks.length) {
     wifiNetworks = dedupeSort(srv.networks);
@@ -1598,33 +1633,22 @@ async function wifiScanOnce(forceScan) {
       const band = (connType === "4g" || connType === "5g") ? "4G/5G" : (connType === "3g" ? "3G" : "?");
       wifiNetworks = dedupeSort([{
         ssid: "Paket Data HP (" + connType + ")",
-        bssid: "hp-cellular",
-        channel: null,
-        band,
-        rssi: null,
-        security: "CELLULAR",
-        source: "phone"
+        bssid: "hp-cellular", channel: null, band, rssi: null,
+        security: "CELLULAR", source: "phone"
       }]);
       wifiSource = "phone";
       wifiLastScan = new Date().toISOString();
     }
   }
-
   updateWifiStats(wifiNetworks, wifiSource);
   renderWifiList(wifiNetworks, wifiSource);
-
   if (wifiResultEl) {
-    const summary = {
-      ...phone,
-      source: wifiSource,
-      count: wifiNetworks.length,
-      lastScan: wifiLastScan,
-      networks: wifiNetworks
-    };
-    wifiResultEl.textContent = JSON.stringify(summary, null, 2);
+    wifiResultEl.textContent = JSON.stringify({
+      ...phone, source: wifiSource, count: wifiNetworks.length,
+      lastScan: wifiLastScan, networks: wifiNetworks
+    }, null, 2);
   }
 }
-
 function startWifiScanner() {
   if (wifiScanActive) return;
   wifiScanActive = true;
@@ -1639,7 +1663,6 @@ function startWifiScanner() {
     wifiScanOnce(false);
   }, 2000);
 }
-
 function stopWifiScanner() {
   if (!wifiScanActive) return;
   wifiScanActive = false;
@@ -1649,13 +1672,11 @@ function stopWifiScanner() {
   if (wifiStatusEl) { wifiStatusEl.textContent = "OFF"; wifiStatusEl.className = "gray"; }
   try {
     fetch("/api/wifi", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
+      method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "scan_stop", source: "web_scanner" })
     });
   } catch (_) {}
 }
-
 async function loadWifiFromServer() {
   try {
     const r = await fetch("/api/wifi", { cache: "no-store" });
@@ -1673,15 +1694,11 @@ async function loadWifiFromServer() {
     if (wifiResultEl) wifiResultEl.textContent = "Gagal ambil /api/wifi: " + e.message;
   }
 }
-
 function exportWifiJSON() {
   const phone = readPhoneNetworkInfo();
   const out = {
-    exportedAt: new Date().toISOString(),
-    source: wifiSource,
-    lastScan: wifiLastScan,
-    phoneInfo: phone,
-    networks: wifiNetworks
+    exportedAt: new Date().toISOString(), source: wifiSource,
+    lastScan: wifiLastScan, phoneInfo: phone, networks: wifiNetworks
   };
   const blob = new Blob([JSON.stringify(out, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
@@ -1701,7 +1718,6 @@ wifiExportBtn.addEventListener("click", exportWifiJSON);
    ============================================================ */
 let mqttClient = null;
 let jammerActive = false;
-
 const MQTT_WS    = "wss://broker.hivemq.com:8884/mqtt";
 const TOPIC_CMD  = "nitro/jammer/cmd";
 const TOPIC_STAT = "nitro/jammer/status";
@@ -1712,12 +1728,7 @@ function mqttConnect() {
     jdLog("Library MQTT gagal dimuat", "err");
     return;
   }
-
-  mqttClient = mqtt.connect(MQTT_WS, {
-    reconnectPeriod: 3000,
-    connectTimeout: 8000
-  });
-
+  mqttClient = mqtt.connect(MQTT_WS, { reconnectPeriod: 3000, connectTimeout: 8000 });
   mqttClient.on("connect", () => {
     jamResult.textContent = "MQTT terhubung. Menunggu status ESP32...";
     jdLog("MQTT terhubung", "out");
@@ -1725,34 +1736,18 @@ function mqttConnect() {
     setTimeout(() => sendJammerCmd("start"), 1000);
     setTimeout(() => sendJammerCmd("status"), 1500);
   });
-
-  mqttClient.on("reconnect", () => {
-    jamResult.textContent = "MQTT reconnect...";
-    jdLog("MQTT reconnect...", "err");
-  });
-
-  mqttClient.on("close", () => {
-    jamResult.textContent = "MQTT terputus.";
-    jdLog("MQTT terputus", "err");
-  });
-
+  mqttClient.on("reconnect", () => { jamResult.textContent = "MQTT reconnect..."; jdLog("MQTT reconnect...", "err"); });
+  mqttClient.on("close", () => { jamResult.textContent = "MQTT terputus."; jdLog("MQTT terputus", "err"); });
   mqttClient.on("message", (topic, payload) => {
     if (topic !== TOPIC_STAT) return;
     try {
       const data = JSON.parse(payload.toString());
       jamResult.textContent = JSON.stringify(data, null, 2);
       jdUpdateStatus(data);
-    } catch (e) {
-      jdLog("JSON status invalid: " + e.message, "err");
-    }
+    } catch (e) { jdLog("JSON status invalid: " + e.message, "err"); }
   });
-
-  mqttClient.on("error", (err) => {
-    jamResult.textContent = "MQTT error: " + err.message;
-    jdLog("MQTT error: " + err.message, "err");
-  });
+  mqttClient.on("error", (err) => { jamResult.textContent = "MQTT error: " + err.message; jdLog("MQTT error: " + err.message, "err"); });
 }
-
 function sendJammerCmd(cmd) {
   if (!mqttClient || !mqttClient.connected) {
     jamResult.textContent = "MQTT belum terhubung...";
@@ -1763,27 +1758,19 @@ function sendJammerCmd(cmd) {
   jamResult.textContent = `Perintah "${cmd}" dikirim ke ESP32`;
   jdLog("TX → " + cmd, "cmd");
 }
-
 function startJammer() {
   sendJammerCmd("start");
-  jamStartBtn.disabled = true;
-  jamStopBtn.disabled = false;
-  jamStatus.textContent = "ACTIVE";
-  jamStatus.className = "green";
+  jamStartBtn.disabled = true; jamStopBtn.disabled = false;
+  jamStatus.textContent = "ACTIVE"; jamStatus.className = "green";
   if (navigator.vibrate) navigator.vibrate([100, 50, 200]);
 }
-
 function stopJammer() {
   sendJammerCmd("stop");
-  jamStartBtn.disabled = false;
-  jamStopBtn.disabled = true;
-  jamStatus.textContent = "STANDBY";
-  jamStatus.className = "gray";
+  jamStartBtn.disabled = false; jamStopBtn.disabled = true;
+  jamStatus.textContent = "STANDBY"; jamStatus.className = "gray";
 }
-
 function setJammerMode(mode) {
-  jamMode.textContent = mode;
-  jamMode.className = "green";
+  jamMode.textContent = mode; jamMode.className = "green";
   document.querySelectorAll("#jamTopModeGrid .mode-btn, #jdModeGrid .mode-btn").forEach(b => {
     b.classList.toggle("active", b.dataset.mode === mode);
   });
@@ -1791,7 +1778,7 @@ function setJammerMode(mode) {
 }
 
 /* ============================================================
-   JAMMER DETAIL — ELEMEN & LOGIKA
+   JAMMER DETAIL
    ============================================================ */
 const jdOnline   = document.getElementById("jdOnline");
 const jdActive   = document.getElementById("jdActive");
@@ -1801,14 +1788,10 @@ const jdRssi     = document.getElementById("jdRssi");
 const jdIp       = document.getElementById("jdIp");
 const jdHopsS    = document.getElementById("jdHopsS");
 const jdTxErr    = document.getElementById("jdTxErr");
-
 const jdChEls = [
-  document.getElementById("jdCh0"),
-  document.getElementById("jdCh1"),
-  document.getElementById("jdCh2"),
-  document.getElementById("jdCh3")
+  document.getElementById("jdCh0"), document.getElementById("jdCh1"),
+  document.getElementById("jdCh2"), document.getElementById("jdCh3")
 ];
-
 const jdRadioBtns = document.querySelectorAll("#jdRadioRow .jam-radio");
 const jdPowerSelect = document.getElementById("jdPowerSelect");
 const jdPowerBtn    = document.getElementById("jdPowerBtn");
@@ -1844,28 +1827,17 @@ function jdLog(msg, kind = "cmd") {
 
 function jdUpdateStatus(data) {
   jdRawJson.textContent = JSON.stringify(data, null, 2);
-
   jdOnline.textContent = data.online ? "YES" : "NO";
   jdOnline.className   = data.online ? "green" : "red";
-
   jdActive.textContent = data.active ? "YES" : "NO";
   jdActive.className   = data.active ? "green" : "gray";
-
   jdUptime.textContent = data.uptime_s != null ? data.uptime_s + "s" : "—";
-  jdUptime.className   = "gray";
-
   jdHeap.textContent   = data.heap != null ? Math.round(data.heap / 1024) + "KB" : "—";
   jdHeap.className     = data.heap != null && data.heap < 15000 ? "red" : "gray";
-
   jdRssi.textContent   = data.rssi != null ? data.rssi + "dBm" : "—";
-  jdRssi.className     = "gray";
-
   jdIp.textContent     = data.ip || "—";
-  jdIp.className       = "gray";
-
   jdHopsS.textContent  = data.hops_s != null ? data.hops_s : "—";
   jdHopsS.className    = data.hops_s > 0 ? "green" : "gray";
-
   jdTxErr.textContent  = data.tx_err != null ? data.tx_err : "—";
   jdTxErr.className    = data.tx_err > 0 ? "red" : "gray";
 
@@ -1877,48 +1849,31 @@ function jdUpdateStatus(data) {
     const val = chs[i];
     const valEl = el.querySelector(".ch-value");
     const barEl = el.querySelector(".ch-bar");
-    if (val != null) {
-      valEl.textContent = val;
-      barEl.style.width = Math.min(100, val) + "%";
-    } else {
-      valEl.textContent = "—";
-      barEl.style.width = "0%";
-    }
+    if (val != null) { valEl.textContent = val; barEl.style.width = Math.min(100, val) + "%"; }
+    else { valEl.textContent = "—"; barEl.style.width = "0%"; }
     const ok = radios[i] !== false;
     const en = enabled[i] !== false;
     el.classList.toggle("ok", ok && en);
     el.classList.toggle("off", !en);
   }
-
   jdRadioBtns.forEach((btn, i) => {
     btn.classList.toggle("ok", radios[i] === true);
     btn.classList.toggle("fail", radios[i] === false);
     btn.classList.toggle("disabled", enabled[i] === false);
   });
-
   if (data.mode) {
     document.querySelectorAll("#jamTopModeGrid .mode-btn, #jdModeGrid .mode-btn").forEach(b => {
       b.classList.toggle("active", b.dataset.mode === data.mode);
     });
   }
-
   if (data.active) {
-    jamStatus.textContent = "ACTIVE";
-    jamStatus.className = "green";
-    jamStartBtn.disabled = true;
-    jamStopBtn.disabled = false;
-    jammerActive = true;
+    jamStatus.textContent = "ACTIVE"; jamStatus.className = "green";
+    jamStartBtn.disabled = true; jamStopBtn.disabled = false; jammerActive = true;
   } else {
-    jamStatus.textContent = "STANDBY";
-    jamStatus.className = "gray";
-    jamStartBtn.disabled = false;
-    jamStopBtn.disabled = true;
-    jammerActive = false;
+    jamStatus.textContent = "STANDBY"; jamStatus.className = "gray";
+    jamStartBtn.disabled = false; jamStopBtn.disabled = true; jammerActive = false;
   }
-  if (data.mode) {
-    jamMode.textContent = data.mode;
-    jamMode.className = "green";
-  }
+  if (data.mode) { jamMode.textContent = data.mode; jamMode.className = "green"; }
   jamResult.textContent = JSON.stringify(data, null, 2);
 }
 
@@ -1930,78 +1885,35 @@ jdRadioBtns.forEach(btn => {
     jdLog(`Toggle radio ${idx} → ${isEnabled ? "OFF" : "ON"}`, "out");
   });
 });
-
-jdPowerBtn.addEventListener("click", () => {
-  const v = jdPowerSelect.value;
-  sendJammerCmd("power:" + v);
-  jdLog("Power → " + v, "out");
-});
-
-jdRateBtn.addEventListener("click", () => {
-  const v = jdRateSelect.value;
-  sendJammerCmd("rate:" + v);
-  jdLog("Rate → " + v, "out");
-});
-
+jdPowerBtn.addEventListener("click", () => { sendJammerCmd("power:" + jdPowerSelect.value); jdLog("Power → " + jdPowerSelect.value, "out"); });
+jdRateBtn.addEventListener("click", () => { sendJammerCmd("rate:" + jdRateSelect.value); jdLog("Rate → " + jdRateSelect.value, "out"); });
 jdChBtn.addEventListener("click", () => {
-  const idx = parseInt(jdChIdx.value, 10);
-  const val = parseInt(jdChVal.value, 10);
+  const idx = parseInt(jdChIdx.value, 10); const val = parseInt(jdChVal.value, 10);
   if (isNaN(idx) || idx < 0 || idx > 3) { jdLog("Idx harus 0-3", "err"); return; }
   if (isNaN(val) || val < 1 || val > 100) { jdLog("Val harus 1-100", "err"); return; }
-  sendJammerCmd(`ch:${idx}:${val}`);
-  jdLog(`Channel R${idx} → ${val}`, "out");
+  sendJammerCmd(`ch:${idx}:${val}`); jdLog(`Channel R${idx} → ${val}`, "out");
 });
-
 jdChAllBtn.addEventListener("click", () => {
   const val = parseInt(jdChAllVal.value, 10);
   if (isNaN(val) || val < 1 || val > 100) { jdLog("Val harus 1-100", "err"); return; }
-  sendJammerCmd(`ch:all:${val}`);
-  jdLog(`Channel ALL → ${val}`, "out");
+  sendJammerCmd(`ch:all:${val}`); jdLog(`Channel ALL → ${val}`, "out");
 });
-
 jdBurstBtn.addEventListener("click", () => {
   const ms = parseInt(jdBurstMs.value, 10);
   if (isNaN(ms) || ms < 50 || ms > 10000) { jdLog("Burst 50-10000 ms", "err"); return; }
-  sendJammerCmd(`burst:${ms}`);
-  jdLog(`Burst ${ms} ms`, "out");
+  sendJammerCmd(`burst:${ms}`); jdLog(`Burst ${ms} ms`, "out");
 });
-
-jdProfileSave.addEventListener("click", () => {
-  sendJammerCmd("profile save");
-  jdLog("Profile save", "out");
-});
-jdProfileLoad.addEventListener("click", () => {
-  sendJammerCmd("profile load");
-  jdLog("Profile load", "out");
-});
-jdProfileReset.addEventListener("click", () => {
-  sendJammerCmd("profile reset");
-  jdLog("Profile reset", "out");
-});
-
+jdProfileSave.addEventListener("click", () => { sendJammerCmd("profile save"); jdLog("Profile save", "out"); });
+jdProfileLoad.addEventListener("click", () => { sendJammerCmd("profile load"); jdLog("Profile load", "out"); });
+jdProfileReset.addEventListener("click", () => { sendJammerCmd("profile reset"); jdLog("Profile reset", "out"); });
 jdModeBtns.forEach(btn => {
-  btn.addEventListener("click", () => {
-    setJammerMode(btn.dataset.mode);
-    jdLog("Mode → " + btn.dataset.mode, "out");
-  });
+  btn.addEventListener("click", () => { setJammerMode(btn.dataset.mode); jdLog("Mode → " + btn.dataset.mode, "out"); });
 });
+jdScanBtn.addEventListener("click", () => { sendJammerCmd("scan"); jdLog("Scan channel", "out"); });
+jdHopsBtn.addEventListener("click", () => { sendJammerCmd("hops"); jdLog("Hops stats", "out"); });
+jdPingBtn.addEventListener("click", () => { sendJammerCmd("ping"); jdLog("Ping", "out"); });
 
-jdScanBtn.addEventListener("click", () => {
-  sendJammerCmd("scan");
-  jdLog("Scan channel", "out");
-});
-
-jdHopsBtn.addEventListener("click", () => {
-  sendJammerCmd("hops");
-  jdLog("Hops stats", "out");
-});
-
-jdPingBtn.addEventListener("click", () => {
-  sendJammerCmd("ping");
-  jdLog("Ping", "out");
-});
-
-/* ===== EVENT LISTENER LAMA ===== */
+/* ===== EVENT LISTENER UTAMA ===== */
 scanBtn.addEventListener("click", startScan);
 openBtn.addEventListener("click", remoteOpen);
 patternBtn.addEventListener("click", analyzePattern);
@@ -2009,7 +1921,6 @@ rfStartBtn.addEventListener("click", startRfScanner);
 rfStopBtn.addEventListener("click", stopRfScanner);
 regBtn.addEventListener("click", registerRf);
 tapBtn.addEventListener("click", simulateTapToReader);
-
 jamStartBtn.addEventListener("click", startJammer);
 jamStopBtn.addEventListener("click", stopJammer);
 modeBtns.forEach(btn => {
@@ -2017,7 +1928,7 @@ modeBtns.forEach(btn => {
 });
 
 /* ============================================================
-   REMOTE MASTER CONTROL + FIRE ALL REMOTE (NYATA) — v15.0
+   REMOTE MASTER CONTROL
    ============================================================ */
 const dupTotal   = document.getElementById("dupTotal");
 const dupClones  = document.getElementById("dupClones");
@@ -2034,190 +1945,23 @@ const dupQueryBtn= document.getElementById("dupQueryBtn");
 const dupRefreshBtn = document.getElementById("dupRefreshBtn");
 const dupResult  = document.getElementById("dupResult");
 const dupList    = document.getElementById("dupList");
-
 const fireAllBtn  = document.getElementById("fireAllBtn");
 const fireStopBtn = document.getElementById("fireStopBtn");
 const fireList    = document.getElementById("fireList");
 
-let duplicatorOn = false;
-let fireAllRunning = false;
-let fireAllAbort = false;
-let fireAllTimer = null;
-
-async function dupFetchState() {
-  const res = await fastFetch("/api/rf");
-  if (!res.data) return null;
-  const reg = res.data.registered || [];
-  dupTotal.textContent = reg.length;
-  dupClones.textContent = (res.data.stats && res.data.stats.clones) || 0;
-  dupList.innerHTML = reg.length
-    ? reg.slice(-80).map(r => `<li>• ${r.name} — ${r.freq}MHz ${r.code}${r.brand ? ` [${r.brand}]` : ""}${r.type ? ` (${r.type})` : ""}${r.source === "clone" ? " 🧬" : ""}</li>`).join("")
-    : `<li class="empty">Kosong</li>`;
-  return res.data;
-}
-
-function fireLog(line) {
-  const li = document.createElement("li");
-  li.textContent = line;
-  fireList.appendChild(li);
-  while (fireList.children.length > 200) fireList.removeChild(fireList.firstChild);
-}
-
-async function dupOn() {
-  duplicatorOn = true;
-  dupMode.textContent = "ON";
-  dupMode.className = "green";
-  dupOnBtn.disabled = true;
-  dupOffBtn.disabled = false;
-  dupResult.textContent = "Duplikat ON. Pilih remote sumber lalu tekan Clone.";
-  await dupFetchState();
-}
-
-async function dupOff() {
-  duplicatorOn = false;
-  dupMode.textContent = "OFF";
-  dupMode.className = "gray";
-  dupOnBtn.disabled = false;
-  dupOffBtn.disabled = true;
-  dupResult.textContent = "Duplikat OFF.";
-}
-
-async function dupClone() {
-  if (!duplicatorOn) { dupResult.textContent = "Tekan ON Duplikat dulu."; return; }
-  const srcName = dupSource.value.trim();
-  const tgtName = dupTarget.value.trim() || (srcName + " (Clone)");
-  if (!srcName) { dupResult.textContent = "Isi nama remote sumber."; return; }
-  const res = await fastFetch("/api/rf", {
-    method: "POST",
-    body: JSON.stringify({ action: "clone_by_name", name: srcName, targetName: tgtName })
-  });
-  dupResult.textContent = res.data ? JSON.stringify(res.data, null, 2) : "Offline";
-  await dupFetchState();
-}
-
-async function dupCloneAll() {
-  if (!duplicatorOn) { dupResult.textContent = "Tekan ON Duplikat dulu."; return; }
-  const res = await fastFetch("/api/rf", {
-    method: "POST",
-    body: JSON.stringify({ action: "clone_all", newName: " (Clone)" })
-  });
-  dupResult.textContent = res.data ? JSON.stringify(res.data, null, 2) : "Offline";
-  await dupFetchState();
-}
-
-async function dupLoadLibrary() {
-  const res = await fastFetch("/api/rf", {
-    method: "POST",
-    body: JSON.stringify({ action: "library" })
-  });
-  dupResult.textContent = res.data ? JSON.stringify(res.data, null, 2).slice(0, 4000) : "Offline";
-  await dupFetchState();
-}
-
-async function dupSearch() {
-  const q = dupQuery.value.trim();
-  const res = await fastFetch("/api/rf", {
-    method: "POST",
-    body: JSON.stringify({ action: "search", name: q })
-  });
-  dupResult.textContent = res.data ? JSON.stringify(res.data, null, 2).slice(0, 4000) : "Offline";
-}
-
-/* ===== NYALAKAN SEMUA REMOTE (REAL) ===== */
-async function fireAllRemotes() {
-  if (fireAllRunning) return;
-  fireAllRunning = true;
-  fireAllAbort = false;
-  fireAllBtn.disabled = true;
-  fireStopBtn.disabled = false;
-  fireList.innerHTML = "";
-  fireLog("⚡ Memulai NYALAKAN SEMUA REMOTE...");
-
-  const res = await fastFetch("/api/rf");
-  if (!res.data) {
-    fireLog("❌ Offline — gagal ambil daftar remote");
-    fireAllRunning = false;
-    fireAllBtn.disabled = false;
-    fireStopBtn.disabled = true;
-    return;
-  }
-  const remotes = res.data.registered || [];
-  if (!remotes.length) {
-    fireLog("⚠️ Tidak ada remote terdaftar. Tekan Load Library atau daftar dulu.");
-    fireAllRunning = false;
-    fireAllBtn.disabled = false;
-    fireStopBtn.disabled = true;
-    return;
-  }
-
-  fireLog(`📡 ${remotes.length} remote ditemukan. Memicu satu per satu...`);
-  let ok = 0, fail = 0;
-
-  for (let i = 0; i < remotes.length; i++) {
-    if (fireAllAbort) { fireLog("⏹ Dihentikan oleh user."); break; }
-    const r = remotes[i];
-    const t0 = performance.now();
-    const rres = await fastFetch("/api/rf", {
-      method: "POST",
-      body: JSON.stringify({
-        action: "inject",
-        freq: r.freq,
-        code: r.code,
-        bits: r.bits || 24,
-        protocol: r.protocol || "PT2262",
-        device: "web_master",
-        source: "fire_all",
-        name: r.name
-      })
-    });
-    const dt = Math.round(performance.now() - t0);
-    if (rres.data && rres.data.granted) {
-      ok++;
-      fireLog(`✅ ${i + 1}/${remotes.length} ${r.name} — ${r.freq}MHz ${r.code} — DITERIMA (${dt}ms)`);
-    } else if (rres.data && rres.data.duplicate) {
-      fireLog(`🔁 ${i + 1}/${remotes.length} ${r.name} — duplikat diabaikan (${dt}ms)`);
-    } else {
-      fail++;
-      fireLog(`❌ ${i + 1}/${remotes.length} ${r.name} — gagal/ditolak (${dt}ms)`);
-    }
-    await new Promise(r => setTimeout(r, 80));
-  }
-
-  fireLog(`🏁 Selesai. Berhasil: ${ok}, Gagal: ${fail}, Total: ${remotes.length}`);
-  fireAllRunning = false;
-  fireAllBtn.disabled = false;
-  fireStopBtn.disabled = true;
-  await dupFetchState();
-}
-
-function fireAllStop() {
-  fireAllAbort = true;
-  fireLog("⏹ Permintaan stop diterima...");
-}
-
-dupOnBtn.addEventListener("click", dupOn);
-dupOffBtn.addEventListener("click", dupOff);
-dupBtn.addEventListener("click", dupClone);
-dupAllBtn.addEventListener("click", dupCloneAll);
-dupLibBtn.addEventListener("click", dupLoadLibrary);
-dupQueryBtn.addEventListener("click", dupSearch);
-dupRefreshBtn.addEventListener("click", dupFetchState);
-
-fireAllBtn.addEventListener("click", fireAllRemotes);
-fireStopBtn.addEventListener("click", fireAllStop);
-
-/* ===== START ===== */
+/* Inisialisasi ringan */
 window.addEventListener("load", () => {
-  setState("idle");
+  deviceMeta.textContent = JSON.stringify(getClientMeta("device_meta"), null, 2);
   refreshLists();
   mqttConnect();
-  jdLog("Sistem siap", "cmd");
-  dupFetchState();
-  // Inisialisasi paket data HP + sinkronisasi awal WiFi
-  readPhoneNetworkInfo();
-  pushPhoneInfoToServer(wifiPhoneInfo);
-  updateWifiStats([], "none");
-  loadWifiFromServer();
+  setState("idle");
+  nfcLog("NFC Live Scanner siap. Tekan 'Mulai NFC Live'.", "info");
+});
+
+/* Bersihkan timer saat halaman ditutup */
+window.addEventListener("beforeunload", () => {
+  stopNfcLive(); stopRfScanner(); stopWifiScanner();
+  if (mqttClient) try { mqttClient.end(); } catch(_) {}
 });
 </script>
 </body>
